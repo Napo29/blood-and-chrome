@@ -9,185 +9,8 @@ local NICKS = {
 	woman = { "Roxy", "Viper", "Cherry", "Dixie", "Raven", "Jolene", "Storm", "Trigger" },
 }
 
-local LINES: { [string]: { { string } } } = {
-	any = {
-		{ "@ : So, @A, holding up?", "You : I've seen worse.", "@ : Wait till next week." },
-		{ "@ : Nobody gets left behind here. Even dead, we bring you home.", "You : That's comforting. I think." },
-		{ "@ : 1982. This club survived everything: cops, cartels, three hurricanes.", "You : And Bones's cooking?", "@ : On that one, we're still counting bodies." },
-		{ "@ : My wife wants me to hang it up.", "You : And you?", "@ : Me, I want my wife to stop asking." },
-		{ "@ : Slept three hours. Dreamed I was sleeping.", "You : Have a coffee.", "@ : I had nine. That's the problem." },
-		{ "@ : Know why we pull up in front of the cars at red lights?", "You : To be first off the line?", "@ : So they get to look at the vest for two minutes." },
-		{ "@ : A tourist asked me for a picture. I said yes.", "You : You're getting soft.", "@ : I kept the phone." },
-		{ "@ : I quit smoking.", "You : Since when?", "@ : Since this one. No, the next one." },
-		{ "@ : The doctor told me to avoid stress.", "You : And what did you tell him you do?", "@ : Florist." },
-	},
-	g1 = {
-		{ "@ : @N, right? Don't bother learning my name yet. We don't know if you're staying.", "You : I'm staying.", "@ : They all say that. Dirty glasses are over there." },
-		{ "@ : Who parked their bike in front of the door?", "You : Wasn't me.", "@ : Around here, when nobody knows who did it, the prospect did it." },
-		{ "@ : You know what's great about a prospect?", "You : What?", "@ : He cleans. And he says thank you." },
-		{ "@ : The old man's watching you. That's a good sign.", "You : Or I owe him a beer." },
-		{ "@ : The day you get your patch, you'll cry. We all do.", "You : Did you?", "@ : I had gravel in my eye." },
-		{ "@ : Last prospect who talked back to the sergeant walks with a cane.", "You : I know how to shut up.", "@ : There you go. Keep it up." },
-	},
-	g2 = {
-		{ "@ : Notice anything, @N? Nobody asks you to wash the glasses anymore.", "You : I almost did it this morning. Habit.", "@ : Leave it. We've got new guys for that." },
-		{ "@ : I used to count the money after you.", "You : And now?", "@ : Now I count it in front of you. That's what trust is." },
-		{ "@ : You haven't worn our colors long, and they already talk about you in Vice City.", "You : Good things?", "@ : Scared things. Even better." },
-		{ "@ : I voted against you. I'm telling you to your face.", "You : And now?", "@ : Now I'd take a bullet for you. Not in the leg, I've done that one." },
-	},
-	g3 = {
-		{ "@ : @N, two guys were fighting over a seat at the bar.", "You : So?", "@ : I just said your name. Now they're both standing." },
-		{ "@ : You're the one holding the door now.", "You : That bother you?", "@ : No. I sleep better. It's the door that doesn't." },
-		{ "@ : The one before you yelled all day. You don't say a word.", "You : Nothing to say.", "@ : That's much worse." },
-		{ "@ : The new guys want to know if you've ever smiled.", "You : What did you tell them?", "@ : Once. And that we never found the guy." },
-	},
-	g4 = {
-		{ "@ : The president listens to you more than to his wife.", "You : Does she know?", "@ : She's the one who told me, @N." },
-		{ "@ : If the old man ever lets go of that gavel, it's yours.", "You : He won't let go.", "@ : No. We'd have to cut his hand off. I'm joking. Half joking." },
-		{ "@ : Number two in the club... You get an office, at least?", "You : I get the chair next to his.", "@ : Hottest seat in the house. Don't get burned." },
-		{ "@ : The guys follow you. Watch where you take them.", "You : Forward. Always forward.", "@ : That's the right answer. It's also what the dead ones said." },
-	},
-	g5 = {
-		{ "@ : President @N. Has a nice ring to it.", "You : It's heavy, mostly.", "@ : If it ever gets too heavy, say so. We'll carry it. But you ride up front." },
-		{ "@ : Remember your first day? You were scared of the barmaid.", "You : I'm still scared of the barmaid.", "@ : And that's why you're still alive, @N." },
-		{ "@ : The guys want to know where we're headed this year.", "You : Forward.", "@ : That's what I tell them?", "You : Tell them to fill up." },
-		{ "@ : When you talk now, the room goes quiet.", "You : It's the vest.", "@ : No. We all have the vest." },
-		{ "@ : There's a kid outside. Wants to shake your hand.", "You : Tell him to go home.", "@ : That's what they told me too." },
-	},
-	rookie = {
-		{ "@ : Anything I can do, @A?", "You : Breathe quieter.", "@ : Right away." },
-		{ "@ : Is it true what they say about you, @N?", "You : What do they say?", "@ : Nothing. Nobody says anything. I didn't say anything." },
-		{ "@ : I washed all the bikes.", "You : Mine too?", "@ : Twice, @A." },
-	},
-	rookie1 = {
-		{ "@ : You're a prospect too?", "You : Same as you.", "@ : Then we flip a coin for the dishes tonight." },
-		{ "@ : How long until they vote?", "You : Nobody knows. That's the point.", "@ : So that's why I sleep in my boots." },
-	},
-	enforcer = {
-		{ "@ : My hands hurt.", "You : Hit softer.", "@ : They should pay faster." },
-		{ "@ : Some people collect stamps.", "You : And you?", "@ : Teeth. But I only keep the nice ones." },
-		{ "@ : I always ask nicely the first time.", "You : And the second time?", "@ : There's never been one." },
-	},
-	captain = {
-		{ "@ : Sunday, we ride. A hundred and twenty miles, and nobody passes me.", "You : What if somebody does?", "@ : He walks home. Carrying his gas tank." },
-		{ "@ : I know every road from here to Kalaga.", "You : Even the ones we don't take?", "@ : Especially those." },
-		{ "@ : Your headlight's too high. You'll blind the owls.", "You : They can press charges.", "@ : Fix it, @N. I won't say it twice." },
-	},
-	treasurer = {
-		{ "@ : We're twelve dollars short.", "You : That's not much.", "@ : It's twelve dollars. I can't sleep, @N." },
-		{ "@ : Did you keep the gas receipt?", "You : We're outlaws.", "@ : Outlaws who keep their receipts." },
-	},
-	secretary = {
-		{ "@ : I wrote it all down. Votes, debts, deaths.", "You : What did you put for me?", "@ : Your name. In pencil. For now." },
-		{ "@ : Your signature in the book, @N, is a disgrace.", "You : I had two broken fingers.", "@ : That's written down too." },
-	},
-	vice = {
-		{ "@ : The president decides. I make sure it works.", "You : And when it doesn't?", "@ : Then I'm the one who decided." },
-		{ "@ : I've got my eye on you, @N.", "You : Did I do something?", "@ : Not yet. That's why I'm watching." },
-	},
-	equal = {
-		{ "@ : Let's be honest, @N. The guys look at you as much as they look at me.", "You : That bother you?", "@ : It's a relief." },
-		{ "@ : When I got my seat at the table, I didn't even know what to do with my hands.", "You : Did you figure it out?", "@ : A glass in one. The other on the gun." },
-	},
-	night = {
-		{ "@ : At night, this state is ours.", "You : And in the daytime?", "@ : In the daytime, we sleep." },
-		{ "@ : Hear that? The frogs went quiet.", "You : So?", "@ : So somebody's walking in the swamp." },
-		{ "@ : At this hour, it's just us, the cops and the gators.", "You : In what order?", "@ : Nicest to meanest. I'll let you guess." },
-	},
-	day = {
-		{ "@ : Hundred degrees and a leather vest. We really are idiots.", "You : Good-looking idiots." },
-		{ "@ : Nice day for a ride.", "You : Nice day for anything.", "@ : For getting pulled over too. Stay under the limit with that bag." },
-	},
-	qg = {
-		{ "@ : The bartender knows all my exes by name.", "You : What does she think of them?", "@ : She gives me discounts." },
-		{ "@ : See the pictures on the wall? Every frame is a brother we buried.", "You : There's still some room.", "@ : Exactly. Leave it empty." },
-		{ "@ : Doc Shotgun, in that picture. He fixed people, and he fixed problems.", "You : With the same tool?", "@ : Now you get the nickname." },
-		{ "@ : The parking lot's filthy again.", "You : Don't look at me like that." },
-	},
-	garage = {
-		{ "@ : Seen the Avarus? A work of art.", "You : One day she'll be mine.", "@ : Get in line. It starts with me." },
-		{ "@ : A bike never lies. If she makes a noise, she's hurting.", "You : And when you make a noise?", "@ : That's the chili." },
-		{ "@ : Somebody sorted my wrenches by size. Who did that?", "You : That's better, isn't it?", "@ : I can't find a thing. I'm going to kill somebody." },
-	},
-	depot = {
-		{ "@ : Don't touch anything. Don't breathe too hard either.", "You : Is it that dangerous?", "@ : Ask the last guy. What's left of him." },
-		{ "@ : Officially, we sell cement.", "You : Do we actually sell any?", "@ : Once. The customer was surprised." },
-		{ "@ : If the labor inspector shows up, you run.", "You : Which way?", "@ : At him. He can't walk back out." },
-	},
-	farm = {
-		{ "@ : Country air, birds, plants...", "You : Barbed wire.", "@ : Keeps the cows in. And the neighbors out." },
-		{ "@ : The farmer talks to his plants.", "You : Do they answer?", "@ : At the right dose, yeah." },
-	},
-	road = {
-		{ "@ : This isn't our ground. Keep your eyes open.", "You : Even the ones in the back of my head." },
-		{ "@ : Two hundred miles and not one cop. I don't like it.", "You : You never like anything.", "@ : That's why I'm alive." },
-	},
-	won = {
-		{ "@ : Heard about your last job. Clean.", "You : Almost clean.", "@ : Almost is the word. Change your shirt." },
-		{ "@ : You're the one who handled that mess? The old man smiled.", "You : He can do that?", "@ : It worried all of us." },
-		{ "@ : You did good work. I won't say it twice.", "You : Can you say that again?", "@ : Get lost." },
-	},
-	raid = {
-		{ "@ : You see their faces when we opened up?", "You : Mostly saw their backs.", "@ : That's my favorite side." },
-		{ "@ : I counted eleven holes in the wall.", "You : Do we patch them?", "@ : Never. Gives the tourists something to talk about." },
-		{ "@ : You stayed. Others would've run.", "You : I hadn't finished my beer.", "@ : There. That's a brother." },
-	},
-	lost = {
-		{ "@ : I heard it went south.", "You : Won't happen again.", "@ : It will. What matters is being around to tell the story." },
-		{ "@ : Everybody screws up. Me, I once robbed the wrong bank.", "You : There are right banks?", "@ : That one, the manager was my brother-in-law." },
-	},
-	dry = {
-		{ "@ : The bar's empty. Not a drop. Can you believe it?", "You : I'll go get some cases.", "@ : Hurry. One of the guys started drinking water." },
-	},
-	hot = {
-		{ "@ : Some narc is asking questions about you.", "You : What does he look like?", "@ : Like a guy with your picture. Go see Cole." },
-	},
-	carry = {
-		{ "@ : Nice bag. Smells good, your bag.", "You : Hands off my bag.", "@ : I'm not touching. I'm sniffing." },
-	},
-	story = {
-		{ "@ : One winter, we rode to Kalaga in the rain. Eighteen bikes.", "@ : When we got there, we were seventeen. We turned around.", "You : Did you find him?", "@ : In a motel, nice and warm, with the owner. We hit him. Then we got rooms." },
-		{ "@ : The first president won this bar at poker.", "@ : He had a pair of twos. The other guy had three of a kind.", "You : So how did he win?", "@ : The other guy had three of a kind. The president had a shotgun." },
-		{ "@ : A fed went undercover in here for eleven months.", "@ : He rode well, he drank well. We loved the bastard.", "You : And then?", "@ : He quit the FBI. He does our books now. No, I'm kidding. He's in the swamp." },
-		{ "@ : One day, a gator walked in through the back door.", "@ : Nobody moved. The sergeant poured him a beer.", "You : Did he drink it?", "@ : He ate the glass. We kept him three weeks." },
-		{ "@ : I've been married four times. Twice to the same woman.", "You : Why the second time?", "@ : She'd kept my bike." },
-	},
-	advice = {
-		{ "You : Got any advice for me?", "@ : Never resupply late. A bar without beer is a waiting room." },
-		{ "You : Any advice?", "@ : At a meeting, count their hands. If there's one less than there should be, shoot." },
-		{ "You : Any advice?", "@ : With the big buyers, ask for more once they know you. Not before. Before, they get offended." },
-		{ "You : Any advice?", "@ : Change corners when you sell. After ten customers, even the pigeons rat you out." },
-		{ "You : Any advice?", "@ : Park the bike facing the exit. Always." },
-		{ "You : Any advice?", "@ : When the old man goes quiet, you go quiet. When he laughs, watch out." },
-		{ "You : Any advice?", "@ : Buy your share in the businesses. Money sleeping at the club works harder than you do." },
-	},
-	smoke = {
-		{ "You : Here. Have one.", "@ : You're all right. My doctor hates you already." },
-		{ "You : Smoke?", "@ : I'll pay you back tomorrow.", "You : You owe me forty." },
-		{ "You : Help yourself.", "@ : I'm taking the pack. That's brotherhood." },
-	},
-	tease = {
-		{ "You : Your bike sounds like a lawn mower.", "@ : Your mother told me the same thing.", "You : ... Well played." },
-		{ "You : You put on some weight, didn't you?", "@ : It's muscle at rest." },
-		{ "You : Is that you, that smell?", "@ : It's the leather. And a little bit me." },
-		{ "You : Heard you ran, back in Gellhorn.", "@ : I went around. Very fast. The other way." },
-	},
-	boss = {
-		{ "@ : Sit down. No, stay standing. I like to see who's shaking.", "You : I'm not shaking.", "@ : I see that. That's what worries me." },
-		{ "@ : I've buried more friends than you'll ever have.", "You : I'll try not to join the list.", "@ : Nobody does it on purpose, kid." },
-		{ "@ : A club isn't motorcycles. It's people who show up when you call at three in the morning.", "You : I'll show up.", "@ : I know. Otherwise you wouldn't be here." },
-		{ "@ : Money comes and goes. Respect only leaves once.", "You : I'll remember that." },
-	},
-	sergeant = {
-		{ "@ : Your hands are clean. That's suspicious.", "You : I washed them.", "@ : Exactly what a guy with something to hide would say." },
-		{ "@ : Counted the guns this morning. Zero missing.", "You : That's good, right?", "@ : Usually two are missing. Somebody's planning something." },
-		{ "@ : If I ever tell you \"get down\", you don't think.", "You : I get down.", "@ : Right. The ones who asked why are on the wall." },
-	},
-	woman = {
-		{ "@ : Some guy at a red light asked if this was my husband's bike.", "You : What did you tell him?", "@ : That his nose was his. Not anymore." },
-		{ "@ : I've been riding since I was fourteen. You?", "You : Not that long.", "@ : It shows in the corners." },
-	},
-}
+local LINES: { [string]: { { string } } } = require("fc_voices")
+Chat.lines = LINES
 
 local GATE: { { string } } = {
 	{ "Biker : Open up, it's the prospect, @N!", "Biker : It's only @N. Open up, and hide the good bottle." },
@@ -356,6 +179,252 @@ local function play(ped: string, pool: string)
 		local text = string.gsub(l, "^@", who)
 		E.say(text, math.clamp(#text * 0.06 + 1.2, 2.4, 6))
 	end
+end
+
+local Life = { on = vise.storage.get("chatter") ~= false, tick = 0.0, quiet = 6.0, place = nil :: string?, greeted = false, since = 0.0, still = 0.0,
+	x = 0.0, y = 0.0, seat = false, close = {} :: { [string]: number }, last = {} :: { [string]: number }, armed = 0.0, gas = 0.0, pair = 20.0, ride = 40.0, left = {} :: { [string]: number } }
+Chat.life = Life
+
+local function ready(key: string, gap: number): boolean
+	return E.clock() - (Life.last[key] or -1000) > gap
+end
+
+local function bark(ped: string, pool: string, key: string, look: boolean): boolean
+	local lines = draw(pool)
+	if lines == nil then
+		return false
+	end
+	local who = Chat.who(ped)
+	E.Talk.cast[who] = ped
+	if look then
+		E.face(ped)
+	end
+	for _, l in lines do
+		local text = string.gsub(l, "^@", who)
+		E.say(text, math.clamp(#text * 0.055 + 1, 2.2, 5.5))
+	end
+	Life.last[key], Life.quiet = E.clock(), 14
+	return true
+end
+
+local function duo(a: string, b: string, pool: string): boolean
+	local lines = draw(pool)
+	if lines == nil then
+		return false
+	end
+	local one, two = Chat.who(a), Chat.who(b)
+	if one == two then
+		return false
+	end
+	E.Talk.cast[one], E.Talk.cast[two] = a, b
+	for _, l in lines do
+		local text = string.gsub(string.gsub(l, "^@1", one), "^@2", two)
+		E.say(text, math.clamp(#text * 0.055 + 1, 2.2, 5.5))
+	end
+	Life.quiet = 18
+	return true
+end
+
+local function roll(chance: number): boolean
+	return math.random() < chance
+end
+
+local function hello(place: string): string
+	local g = E.Colors.level()
+	local h = E.Biz.hour()
+	local me = E.player()
+	local ok_h, life = pcall(call, "ENTITY::GET_ENTITY_HEALTH", "h->i32", me)
+	local ok_m, full = pcall(call, "ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
+	local ok_w, stars = pcall(call, "PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me)
+	if ok_h and ok_m and type(life) == "number" and type(full) == "number" and full > 0 and life < full * 0.45 then
+		return "enter_hurt"
+	elseif ok_w and type(stars) == "number" and stars > 0 then
+		return "enter_hot"
+	elseif g == 1 and roll(0.5) then
+		return "enter_g1"
+	elseif g == 5 and roll(0.4) then
+		return "enter_g5"
+	elseif (g == 3 or g == 4) and roll(0.3) then
+		return "enter_g3"
+	elseif (h >= 22 or h < 5) and roll(0.3) then
+		return "enter_night"
+	end
+	return "enter_" .. place
+end
+
+local function goodbye(): string
+	local h = E.Biz.hour()
+	if E.Colors.level() == 1 and roll(0.45) then
+		return "leave_g1"
+	end
+	return if (h >= 22 or h < 5) and roll(0.35) then "leave_night" else "leave"
+end
+
+local function gossip(place: string?): string
+	local g, h = E.Colors.level(), E.Biz.hour()
+	if Chat.news ~= nil and E.clock() - Chat.news_at < 900 and roll(0.45) then
+		return "duo_" .. Chat.news
+	elseif g == 1 and roll(0.25) then
+		return "duo_you1"
+	elseif g >= 3 and roll(0.22) then
+		return "duo_you3"
+	elseif (h >= 22 or h < 5) and roll(0.25) then
+		return "duo_night"
+	elseif place ~= nil and roll(0.6) then
+		return "duo_" .. place
+	end
+	return "duo_any"
+end
+
+function Chat.live(dt: number)
+	Life.tick += dt
+	if Life.tick < 0.4 then
+		return
+	end
+	dt, Life.tick = Life.tick, 0
+	Life.quiet -= dt
+	Life.pair -= dt
+	Life.ride -= dt
+	local menu = E.Deal ~= nil and E.Deal.ui
+	if not Life.on or not E.member() or E.fighting() or E.step() == "chapel" or E.raid_on() ~= nil then
+		Life.quiet = math.max(Life.quiet, 5)
+		table.clear(Life.close)
+		return
+	end
+	local ok, px, py = E.WorldNav.player_coords()
+	if not ok then
+		return
+	end
+	local me = E.player()
+	local car = E.vehicle_of(me)
+	local moved = E.WorldNav.dist2d(px, py, Life.x, Life.y)
+	Life.x, Life.y = px, py
+	Life.still = if moved < 0.15 then Life.still + dt else 0
+	local busy = E.talking() or Life.quiet > 0 or (menu and menu.open())
+
+	local near: { { ped: string, d: number } } = {}
+	for ped in E.allies do
+		local d = E.dist_to(ped, px, py)
+		if d < 26 and E.alive(ped) then
+			table.insert(near, { ped = ped, d = d })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.d < b.d
+	end)
+	local first = near[1]
+
+	if car ~= nil and moved / dt > 9 then
+		if Life.ride <= 0 and not busy then
+			for _, n in near do
+				if E.vehicle_of(n.ped) ~= nil and E.vehicle_of(n.ped) ~= car then
+					bark(n.ped, "ride", "ride", false)
+					Life.ride = 60 + math.random() * 70
+					break
+				end
+			end
+		end
+		return
+	end
+	if E.step() ~= "idle" then
+		return
+	end
+
+	local place = E.place()
+	if place ~= Life.place then
+		if place ~= nil and E.clock() - (Life.left[place] or -1000) > 75 then
+			Life.greeted, Life.since = false, 0
+		end
+		if Life.place ~= nil then
+			Life.left[Life.place] = E.clock()
+		end
+		Life.place = place
+	end
+	Life.since += dt
+
+	local up = car ~= nil
+	if up and not Life.seat and place ~= nil and first ~= nil and first.d < 15 and ready("leave", 150) and roll(0.7) and not busy then
+		bark(first.ped, goodbye(), "leave", false)
+		busy = true
+	end
+	Life.seat = up
+
+	if first == nil then
+		return
+	end
+	if up then
+		Life.gas = if Life.still > 0 and place ~= nil and first.d < 11 then Life.gas + dt else 0
+		if Life.gas > 7 and not busy and ready("bike", 160) and ready("leave", 12) then
+			bark(first.ped, "bike", "bike", false)
+		end
+		return
+	end
+	Life.gas = 0
+	if busy then
+		return
+	end
+
+	if place ~= nil and not Life.greeted and Life.since < 120 then
+		if first.d < 11 then
+			Life.greeted = true
+			bark(first.ped, hello(place), "enter", true)
+			return
+		end
+	end
+	if first.d < 1.15 and ready("bump", 30) then
+		local ok_t, hit = pcall(call, "ENTITY::IS_ENTITY_TOUCHING_ENTITY", "h,h->b", me, first.ped)
+		if ok_t and hit == true then
+			bark(first.ped, "bump", "bump", true)
+			return
+		end
+	end
+	local ok_w, armed = pcall(call, "WEAPON::IS_PED_ARMED", "h,i32->b", me, 7)
+	Life.armed = if ok_w and armed == true and place ~= nil and first.d < 9 then Life.armed + dt else 0
+	if Life.armed > 4 and ready("gun", 150) then
+		bark(first.ped, "gun", "gun", true)
+		return
+	end
+	for ped in Life.close do
+		if E.dist_to(ped, px, py) > 3.4 then
+			Life.close[ped] = nil
+		end
+	end
+	if first.d < 3.2 then
+		local t = (Life.close[first.ped] or 0) + dt
+		Life.close[first.ped] = t
+		if t > 7 and ready("loiter", 50) and ready("l" .. first.ped, 170) then
+			local _, role = Chat.who(first.ped)
+			local pool = if role == "president" then "loiter_boss" elseif role == "sergeant" then "loiter_sergeant"
+				elseif E.Colors.level() == 1 and roll(0.5) then "loiter_g1" else "loiter"
+			Life.last["l" .. first.ped] = E.clock()
+			bark(first.ped, pool, "loiter", true)
+			return
+		end
+	end
+	if Life.still > 50 and first.d < 9 and ready("idle", 240) then
+		bark(first.ped, "idle", "idle", true)
+		return
+	end
+	if Life.pair <= 0 then
+		for a = 1, #near do
+			for b = a + 1, #near do
+				local m, n = near[a], near[b]
+				if m.d < 12 and n.d < 13 and m.d > 1.6 then
+					local ok_a, ax, ay = pcall(call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", m.ped, true)
+					if ok_a and type(ax) == "number" and E.dist_to(n.ped, ax, ay) < 5 and duo(m.ped, n.ped, gossip(place)) then
+						Life.pair = 50 + math.random() * 60
+						return
+					end
+				end
+			end
+		end
+		Life.pair = 6
+	end
+end
+
+function Chat.one(pool: string, who: string): string?
+	local lines = draw(pool)
+	return if lines ~= nil then (string.gsub(lines[1], "^@", who)) else nil
 end
 
 function Chat.happened(what: string)

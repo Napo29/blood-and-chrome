@@ -1390,7 +1390,7 @@ local GUIDE = {
 	{ pic = "fus", title = "WHEN BULLETS FLY", rows = {
 		{ "", "Sometimes a gang hits one of the club's places. You get a warning: go there and use the weapon crate." },
 		{ "", "Three waves. A red arrow shows every enemy still standing." },
-		{ "END", "In the middle of a fight, press End twice: your brothers show up." },
+		{ "END", "In a fight: End, then Enter. Your brothers show up." },
 	} },
 	{ pic = "salon", title = "YOUR PLACE", rows = {
 		{ "", "\"Settings > My crash pad\": set up a camp bed and vending machines to sleep, drink and eat." },
@@ -1536,6 +1536,11 @@ function Shop.setup()
 			m.quit()
 			Shop.setup()
 		end, note = "YES: the brothers are with you even on the road. NO: only at clubhouses." },
+		{ text = "Brothers talk to me", tag = switch(E.Chat.life.on), run = function()
+			E.Chat.life.on = not E.Chat.life.on
+			vise.storage.set("chatter", E.Chat.life.on)
+			Shop.setup()
+		end, note = "What they throw at you when you walk in, leave or hang around, and what they say to each other." },
 		{ text = "Move clubhouse items", tag = ">", run = Shop.setup_places, note = "The bikes, the post, the workshop, the van and the bar." },
 		{ text = "My crash pad", tag = ">", run = Shop.room_page, note = "A camp bed and two vending machines to set up in the clubhouses: sleep, drink, eat." },
 		{ text = "Read the beginner's guide again", run = function()

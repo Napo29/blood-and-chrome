@@ -4,6 +4,14 @@ return function(E: any): any
 local call, player, say, say_now, near, alive, dist_to = E.call, E.player, E.say, E.say_now, E.near, E.alive, E.dist_to
 local WorldNav, Runs, Make, SPOTS, goal = E.WorldNav, E.Runs, E.Make, E.SPOTS, E.goal
 
+local function V(pool: string): { string }
+	local out = {}
+	for _, l in require("fc_voices")[pool] or {} do
+		table.insert(out, (string.gsub(l[1], "^@", "Biker")))
+	end
+	return out
+end
+
 local MOLOTOV, BAT = 0x517AB3F0, 0x29E48687
 local Jobs: any = { crate = nil :: any }
 
@@ -52,19 +60,33 @@ local function crate(r: any, x: number, y: number, z: number, n: number, again: 
 	return c
 end
 
+local POCKET = 5
+local function bottles(): number
+	local ok, kind = pcall(call, "WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON", "h,u32->u32", player(), MOLOTOV)
+	if not ok or type(kind) ~= "number" or kind == 0 then
+		return 0
+	end
+	local ok_n, n = pcall(call, "WEAPON::GET_PED_AMMO_BY_TYPE", "h,u32->i32", player(), kind)
+	return if ok_n and type(n) == "number" then n else 0
+end
+
 local function grab_bottles(c: any, done: (() -> ())?)
 	Runs.grab = { x = c.x, y = c.y, z = c.z + 0.5, text = if c.again then "TAKE MORE MOLOTOVS" else "TAKE THE MOLOTOVS", run = function()
 		Runs.grab = nil
 		Runs.stoop(false)
 		c.rest = 12
-		give(player(), MOLOTOV, c.n)
+		local had = bottles()
+		local more = math.clamp(POCKET - had, 0, c.n)
+		if more > 0 then
+			give(player(), MOLOTOV, more)
+		end
 		if not c.again then
 			for _, e in c.bottles do
 				Make.delete(e)
 			end
 			table.clear(c.bottles)
 		end
-		say_now(string.format("+%d Molotovs. They're with your weapons.", c.n), 4)
+		say_now(if more > 0 then string.format("%d Molotovs on you. Five's the limit. Don't smoke.", had + more) else "Your pockets are already full.", 4)
 		if done ~= nil then
 			done()
 		end
@@ -74,15 +96,25 @@ end
 Runs.extra.molo = function(_st: any, s: any, spot: any, words: any): any
 	local place, text = spot(s[2]), words(s[4])
 	local c, taken = nil :: any, nil :: number?
+	local full = false
 	return {
 		hint = text,
 		enter = function()
+			if bottles() >= math.min(s[3], 3) then
+				full = true
+				vise.log(string.format("[FC] Molotov : déjà %d sur lui, étape sautée", bottles()))
+				say("You already got Molotovs on you. No detour needed.", 4)
+				return
+			end
 			E.gps_to(place)
 			say(text, 5)
 		end,
 		tick = function(dt: number): boolean
 			local r = Runs.now
 			local px, py = here()
+			if full then
+				return true
+			end
 			if taken ~= nil then
 				taken -= dt
 				if taken <= 0 and taken > -10 then
@@ -104,7 +136,7 @@ Runs.extra.molo = function(_st: any, s: any, spot: any, words: any): any
 				goal.add(x, y, z, true)
 				return false
 			end
-			Runs.hint = "Go to the yellow marker and take the Molotovs: F."
+			Runs.hint = "Molotovs are at the yellow marker. Help yourself: F."
 			r.waiting = WorldNav.dist2d(px, py, c.x, c.y) < 8
 			if WorldNav.dist2d(px, py, c.x, c.y) < 2.4 and Runs.on_foot() then
 				grab_bottles(c, function()
@@ -202,7 +234,7 @@ Runs.extra.burn = function(_st: any, s: any, spot: any, words: any): any
 			local px, py = here()
 			if after ~= nil then
 				after -= dt
-				Runs.hint = "Step back, it's about to get hot."
+				Runs.hint = "Back up, or you'll lose your eyebrows."
 				return after <= 0 and not E.talking()
 			end
 			if points == nil then
@@ -273,7 +305,7 @@ Runs.extra.burn = function(_st: any, s: any, spot: any, words: any): any
 							E.blips:remove_blip(p.mark)
 						end
 						if #points > 1 then
-							say_now(string.format("It's burning. %d of %d.", lit, #points), 2.5)
+							say_now(string.format("Burning nice. %d of %d.", lit, #points), 2.5)
 						end
 					end
 				end
@@ -286,7 +318,7 @@ Runs.extra.burn = function(_st: any, s: any, spot: any, words: any): any
 				end
 				return false
 			end
-			Runs.hint = (if #points > 1 then string.format("Throw a Molotov at each yellow marker: %d of %d.", lit, #points) else "Throw a Molotov at it, from a distance.")
+			Runs.hint = (if #points > 1 then string.format("One Molotov on every yellow marker: %d of %d.", lit, #points) else "Throw a Molotov at it, and not from too close.")
 				.. " Out of bottles? There's a crate nearby."
 			return false
 		end,
@@ -388,10 +420,12 @@ function Runs.arm()
 end
 
 local calm_down: (number) -> ()
+local regroup: (number) -> ()
 local orphans: (number) -> ()
 local let_out: (number) -> ()
 local mark_tick: (number) -> ()
 function Runs.fill(dt: number)
+	regroup(dt)
 	calm_down(dt)
 	orphans(dt)
 	let_out(dt)
@@ -562,7 +596,7 @@ mark_tick = function(dt: number)
 		sort_out = 0
 		standing = {}
 		for p in angry do
-			if alive(p) and dist_to(p, px, py) < 120 and not Runs.beaten(p) then
+			if p ~= goal.aim and alive(p) and dist_to(p, px, py) < 120 and not Runs.beaten(p) then
 				table.insert(standing, p)
 			end
 		end
@@ -663,7 +697,7 @@ function Runs.release(r: any)
 	release(r)
 end
 
-local PICTURES = { molo = "cour", burn = "cour", hunt = "pont", escort = "route", watch = "rue", deal = "depot", kill = "fus", fight = "fus", tail = "soir", van = "bar", shake = "nuit" }
+local PICTURES = { jewel = "nuit", molo = "cour", burn = "cour", hunt = "pont", escort = "route", watch = "rue", deal = "depot", kill = "fus", fight = "fus", tail = "soir", van = "bar", shake = "nuit" }
 function Runs.picture(m: any, seed: number): string
 	for _, s in m.steps do
 		if PICTURES[s[1]] ~= nil then
@@ -749,7 +783,7 @@ local function seat(ped: string, car: string, i: number)
 	pcall(call, "VEHICLE::SET_VEHICLE_ENGINE_ON", "h,b,b,b->", car, true, true, false)
 end
 
-local function crewed(n: any, model: string, men: number, foe: boolean, o: any): any
+local function crewed(n: any, model: string, men: number, foe: boolean, o: any, man: string?): any
 	local r = Runs.now
 	local owner = if o ~= nil then o.owner else "run"
 	local function live(): boolean
@@ -771,7 +805,7 @@ local function crewed(n: any, model: string, men: number, foe: boolean, o: any):
 		local crew = if o ~= nil then o.crew else Runs.crew()
 		for i = 1, men do
 			t.pending += 1
-			Make.add(owner, "ped", crew(i), n.x + 2.5, n.y + i, n.z + 1, 0, function(p: string?)
+			Make.add(owner, "ped", man or crew(i), n.x + 2.5, n.y + i, n.z + 1, 0, function(p: string?)
 				t.pending -= 1
 				if p == nil or not live() then
 					if p ~= nil then
@@ -823,7 +857,7 @@ local function drive_to(t: any, to: any, speed: number, style: number, stop: num
 	pcall(call, "TASK::TASK_VEHICLE_DRIVE_TO_COORD", "h,h,v3,f32,i32,u64,i32,f32,f32->", t.ped, t.car, to.x, to.y, to.z, speed, 0, 0, style, stop, -1)
 end
 
-local function roll(t: any, dt: number, speed: number, style: number)
+local function roll(t: any, dt: number, speed: number, style: number, again: (() -> ())?)
 	t.still += dt
 	if t.still < 5 then
 		return
@@ -848,7 +882,11 @@ local function roll(t: any, dt: number, speed: number, style: number)
 			t.stuck = 0
 		end
 		seat(t.ped, t.car, -1)
-		wander(t, speed, style)
+		if again ~= nil then
+			again()
+		else
+			wander(t, speed, style)
+		end
 	end
 	t.lx, t.ly = x, y
 end
@@ -867,7 +905,62 @@ local function watch_car(t: any, dt: number, text: string)
 end
 
 E.Talk.hud(function()
+	local r = Runs.now
+	if r == nil or not r.story then
+		return
+	end
+	local menu = E.Deal ~= nil and E.Deal.ui
+	if menu and menu.open() then
+		return
+	end
+	local ui = vise.ui
+	local w, h = ui.viewport_size()
+	local s = h * 0.02
+	local age = E.clock() - Runs.since
+	local story, order = nil :: string?, nil :: string?
+	if r.brief ~= nil then
+		story, order = string.match(r.brief, "^(.-) § (.*)$")
+		story = story or r.brief
+	end
+	local now = if Runs.hint ~= nil then Runs.wrap(Runs.hint, 60) else {}
+	local why = if story ~= nil and (r.at == 1 or age < 40) then Runs.wrap(story, 66) else {}
+	local sum = if order ~= nil then Runs.wrap(order, 62) else {}
+	if #now + #why + #sum == 0 then
+		return
+	end
+	local x, y, wide = w * 0.018, h * 0.2, h * 0.42
+	if r.pic ~= nil and age < 12 then
+		local a = math.min(1, age * 3, (12 - age) * 2)
+		local up = wide * 400 / 1040
+		ui.draw_image("fc/m_" .. r.pic .. ".jpg", x, y - up, wide, up, 1, 1, 1, a)
+	end
+	local at_why = 1.7
+	local at_sum = at_why + (if #why > 0 then #why * 1.15 + 0.35 else 0)
+	local low = if #why + #sum > 0 then at_sum + #sum * 1.2 + 0.5 else 1.6
+	local tall = s * (low + (if #now > 0 then 0.3 + #now * 1.35 else 0) + 0.3)
+	ui.draw_rect(x, y, wide, tall, 0.03, 0.03, 0.04, 0.66, h * 0.005)
+	ui.draw_rect(x, y, h * 0.004, tall, 0.95, 0.72, 0.13, 0.9)
+	ui.draw_text_px(x + s * 0.7, y + s * 0.4, r.title .. (if r.left ~= nil then string.format("   %d:%02d", r.left // 60, r.left % 60) else ""), s * 0.9, 0.95, 0.72, 0.13, 1, 2, 0)
+	for i, l in why do
+		ui.draw_text_px(x + s * 0.7, y + s * (at_why + (i - 1) * 1.15), l, s * 0.74, 0.74, 0.71, 0.64, 1, 1, 0)
+	end
+	for i, l in sum do
+		ui.draw_text_px(x + s * 0.7, y + s * (at_sum + (i - 1) * 1.2), l, s * 0.78, 1, 0.88, 0.66, 1, 2, 0)
+	end
+	if low > 1.6 and #now > 0 then
+		ui.draw_rect(x + s * 0.7, y + s * (low - 0.1), wide - s * 1.4, math.max(1, h * 0.001), 0.95, 0.72, 0.13, 0.45)
+	end
+	for i, l in now do
+		ui.draw_text_px(x + s * 0.7, y + s * (low + 0.3 + (i - 1) * 1.35), l, s * 0.86, 1, 1, 1, 1, 2, 0)
+	end
+end)
+
+E.Talk.hud(function()
 	local eye = Jobs.eye
+	local aim = goal.aim
+	if eye == nil and aim ~= nil and Runs.now ~= nil and alive(aim) and not Runs.beaten(aim) then
+		eye = { e = aim, text = "TARGET", run = Runs.now, low = true }
+	end
 	if eye == nil then
 		return
 	end
@@ -879,7 +972,7 @@ E.Talk.hud(function()
 	if not ok or type(x) ~= "number" then
 		return
 	end
-	local sx, sy = E.project(x, y, z + 2.2)
+	local sx, sy = E.project(x, y, z + (if eye.low then 1.2 else 2.2))
 	if sx == nil or sy == nil then
 		return
 	end
@@ -1141,7 +1234,7 @@ local function ready(place: string, model: string, box: any): boolean
 				n = if x ~= nil then { x = x, y = y, z = z, h = 0 } else nil
 			end
 			if n ~= nil then
-				box.t = crewed(n, model, 1, true)
+				box.t = crewed(n, model, 1, box.calm ~= true, nil, box.man)
 			end
 		end
 		return false
@@ -1161,7 +1254,7 @@ local function ready(place: string, model: string, box: any): boolean
 	if not t.shown then
 		t.shown = true
 		E.gps_off()
-		E.mark(t.ped)
+		Runs.aim(t.ped)
 	end
 	return true
 end
@@ -1169,7 +1262,7 @@ end
 local FAST, CALM = 0x104007, 0x104087
 Runs.extra.hunt = function(_st: any, s: any, spot: any, words: any): any
 	local place, text = spot(s[2]), words(s[4])
-	local box = {} :: any
+	local box = { man = s[7] } :: any
 	local on, wait, lost, foot = false, 0.0, 0.0, false
 	return {
 		hint = text,
@@ -1198,7 +1291,7 @@ Runs.extra.hunt = function(_st: any, s: any, spot: any, words: any): any
 			local d = dist_to(t.ped, px, py)
 			watch_car(t, dt, "STOP HIM")
 			if not on then
-				Runs.hint = "He's in his car, at the pink marker. Ride up: he'll bolt as soon as he sees you."
+				Runs.hint = "He's in his car, at the yellow marker. Soon as he hears your bike, he's gone."
 				if d < 22 or d < 60 and not Runs.on_foot() then
 					on = true
 					say_now(s[5], 3.5)
@@ -1212,7 +1305,7 @@ Runs.extra.hunt = function(_st: any, s: any, spot: any, words: any): any
 				if ok and works == false or wait > 3 and E.vehicle_of(t.ped) == nil then
 					foot = true
 					Jobs.eye = nil
-					say_now("He's on foot now. Finish the job.", 3)
+					say_now("He's on foot now, the idiot. Finish it.", 3)
 					Runs.hostile(t.ped)
 				else
 					roll(t, dt, 34, FAST)
@@ -1223,16 +1316,49 @@ Runs.extra.hunt = function(_st: any, s: any, spot: any, words: any): any
 				Runs.fail("he lost you.")
 				return false
 			end
-			Runs.hint = string.format("Catch him and stop him: shoot, ram, whatever works. He's %d m away.", math.floor(d))
+			Runs.hint = string.format("Stop that car. Shoot it, ram it, I don't care how. %d m.", math.floor(d))
 			return false
 		end,
 	}
 end
 
-Runs.extra.tail = function(_st: any, s: any, spot: any, words: any): any
-	local place, text = spot(s[2]), words(s[5])
-	local box = {} :: any
-	local on, done, close, lost, warned, told = false, 0.0, 0.0, 0.0, false, false
+local function far_road(x: number, y: number, z: number): any
+	local best, best_d = nil :: any, math.huge
+	local first = math.random() * 2 * math.pi
+	for k = 1, 30 do
+		local a, d = first + k * 2.4, 500 + k % 6 * 110
+		local n = road(x + math.cos(a) * d, y + math.sin(a) * d, z)
+		if n ~= nil then
+			local gap = WorldNav.dist2d(n.x, n.y, x, y)
+			if gap > 260 and math.abs(gap - 800) < best_d then
+				best, best_d = n, math.abs(gap - 800)
+			end
+		end
+	end
+	return best
+end
+
+local function kerb(n: any): any
+	for far = 5, 17, 3 do
+		for k = 0, 7 do
+			local x, y = n.x + math.cos(k * math.pi / 4) * far, n.y + math.sin(k * math.pi / 4) * far
+			local z, exact = WorldNav.resolve_ground_z(x, y, n.z, n.z, {
+				request_collision = false, probe_offsets = { 3 }, fallback_heights = {}, use_approx_fallback = false,
+			})
+			if exact and math.abs(z - n.z) < 2.5 and not Make.roof(x, y, z) then
+				local ok, tar = pcall(call, "PATH::IS_POINT_ON_ROAD", "v3->b", x, y, z)
+				if not (ok and tar == true) then
+					return { x = x, y = y, z = z }
+				end
+			end
+		end
+	end
+	return { x = n.x + 4, y = n.y + 4, z = n.z }
+end
+
+Runs.extra.trunk = function(_st: any, s: any, spot: any, words: any): any
+	local place, text = spot(s[2]), words(s[4])
+	local car, asked, left, done, shown, stuck = nil :: string?, false, nil :: number?, false, false, 0.0
 	return {
 		hint = text,
 		enter = function()
@@ -1240,68 +1366,343 @@ Runs.extra.tail = function(_st: any, s: any, spot: any, words: any): any
 			say(text, 5)
 		end,
 		tick = function(dt: number): boolean
+			local r = Runs.now
 			local px, py = here()
-			local t = box.t
-			if done >= s[4] then
-				Runs.bar, Jobs.eye = nil, nil
+			if done then
 				return not E.talking()
 			end
-			if t ~= nil and t.shown and not alive(t.ped) then
-				Runs.bar = nil
-				Runs.fail("dead men don't lead anywhere.")
+			if not asked then
+				if not near(place, 60) then
+					return false
+				end
+				local x, y, z = Runs.park(place)
+				if x == nil then
+					return false
+				end
+				asked = true
+				Make.add("run", "vehicle", s[3], x, y, z + 0.6, math.random() * 6, function(v: string?)
+					if not keep(r, v) then
+						asked = false
+						return
+					end
+					car = v
+					pcall(call, "VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", v, true, 0, true)
+					pcall(call, "VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", v, 2)
+					E.gps_off()
+				end)
 				return false
 			end
-			if not on and not ready(place, s[3], box) then
+			if car == nil then
+				return false
+			end
+			local ok, x, y, z = pcall(call, "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", car, 0, -2.9, 0)
+			if not ok or type(x) ~= "number" then
+				return false
+			end
+			if not shown then
+				shown = true
+				goal.add(x, y, z, true)
+			end
+			local d = WorldNav.dist2d(px, py, x, y)
+			r.waiting = d < 8
+			local ok_o, gap = pcall(call, "VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO", "h,i32->f32", car, 5)
+			local ok_b, torn = pcall(call, "VEHICLE::_IS_VEHICLE_DOOR_BROKEN", "h,i32->b", car, 5)
+			if ok_o and type(gap) == "number" and gap > 0.25 or ok_b and torn == true then
+				done = true
+				vise.log(string.format("[FC] coffre ouvert avec le geste du jeu : %.2f", if type(gap) == "number" then gap else -1))
+				Runs.bar, Runs.grab = nil, nil
+				local ok_t, tx, ty, tz = pcall(call, "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", car, 0, -2.05, 0.18)
+				Runs.body = if ok_t and type(tx) == "number" then { x = tx, y = ty, z = tz, inside = true } else { x = x, y = y, z = z - 0.5 }
+				r.waiting = false
+				for _, l in s[5] do
+					say(l, 4)
+				end
+				return false
+			end
+			if left ~= nil then
+				left -= dt
+				Runs.bar = { part = 1 - math.max(0, left) / 9, text = "POP THE TRUNK" }
+				if left <= 0 or d > 4 then
+					Runs.bar = nil
+					Runs.unpose(player())
+					if d > 4 then
+						left = nil
+						return false
+					end
+					done = true
+					pcall(call, "VEHICLE::SET_VEHICLE_DOORS_LOCKED", "h,i32->", car, 1)
+					pcall(call, "VEHICLE::SET_VEHICLE_DOOR_OPEN", "h,i32,b,b->", car, 5, false, false)
+					pcall(call, "VEHICLE::SET_VEHICLE_ALARM", "h,b->", car, true)
+					pcall(call, "VEHICLE::START_VEHICLE_ALARM", "h->", car)
+					Runs.body = { x = x, y = y, z = z - 0.5 }
+					r.waiting = false
+					for _, l in s[5] do
+						say(l, 4)
+					end
+				end
+				return false
+			end
+			Runs.hint = "His car's at the yellow marker. Get behind it and force the trunk with F."
+			stuck += if d < 2 and Runs.on_foot() then dt else 0
+			if d < 2 and Runs.on_foot() and stuck > 25 then
+				Runs.grab = { x = x, y = y, z = z + 0.3, text = "POP THE TRUNK", run = function()
+					if left ~= nil or done then
+						return
+					end
+					Runs.grab = nil
+					left = 9
+					local ok_h, cx, cy = pcall(call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", car, true)
+					if ok_h and type(cx) == "number" then
+						pcall(call, "ENTITY::SET_ENTITY_HEADING", "h,f32->", player(), WorldNav.heading_between(px, py, cx, cy))
+					end
+					Runs.pose(player(), Runs.ANIMS.forcer)
+				end }
+			else
+				Runs.grab = nil
+			end
+			return false
+		end,
+	}
+end
+
+Runs.extra.tail = function(_st: any, s: any, spot: any, words: any): any
+	local place, text = spot(s[2]), words(s[4])
+	local box = { man = s[5], calm = true } :: any
+	local leg, age, sus, lost = "wait", 0.0, 0.0, 0.0
+	local warned, told, paused = false, false, false
+	local goto_, long, spot_, other, asked = nil :: any, 0.0, nil :: any, nil :: string?, false
+	local function face(a: string, b: string)
+		pcall(call, "TASK::TASK_TURN_PED_TO_FACE_ENTITY", "h,h,i32->", a, b, -1)
+	end
+	local function stop()
+		Runs.bar, Runs.grab, Runs.tail, Jobs.eye = nil, nil, nil, nil
+	end
+	local function next_leg(name: string)
+		leg, age = name, 0
+		vise.log("[FC] filature : " .. name)
+	end
+	return {
+		hint = text,
+		enter = function()
+			E.gps_to(place)
+			say(text, 5)
+		end,
+		tick = function(dt: number): boolean
+			local px, py, pz = here()
+			local r = Runs.now
+			local t = box.t
+			if leg ~= "strike" and (t ~= nil and t.shown and not alive(t.ped) or other ~= nil and not alive(other)) then
+				stop()
+				Runs.fail("you killed the only one who knew something.")
+				return false
+			end
+			if leg == "wait" then
+				if not ready(place, s[3], box) then
+					return false
+				end
+				t = box.t
+				watch_car(t, dt, "FOLLOW")
+				Runs.hint = if Runs.on_foot() then "He's in his car, at the yellow marker. Get on your bike before you show your face."
+					else "He's in his car, at the yellow marker. Roll up nice and easy."
+				if dist_to(t.ped, px, py) < 90 and not Runs.on_foot() then
+					local _, x, y, z = pcall(call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", t.car, true)
+					goto_ = if type(x) == "number" then far_road(x, y, z) else nil
+					if goto_ ~= nil then
+						long = WorldNav.dist2d(x, y, goto_.x, goto_.y)
+						drive_to(t, goto_, 14, CALM, 6)
+					else
+						wander(t, 14, CALM)
+					end
+					vise.log(string.format("[FC] filature : rendez-vous à %d m", math.floor(long)))
+					say_now("He's rolling, and he's meeting somebody. Tail him, we wanna know who and why.", 6)
+					next_leg("drive")
+				end
 				return false
 			end
 			t = box.t
-			local d = dist_to(t.ped, px, py)
-			watch_car(t, dt, "FOLLOW")
-			if not on then
-				Runs.hint = if Runs.on_foot() then "He's in his car, at the pink marker. Get on your bike: he won't leave until then."
-					else "He's in his car, at the pink marker. Move closer, he's about to leave."
-				if d < 90 and not Runs.on_foot() then
-					on = true
-					say_now("He's moving. Give him some room.", 3)
-					wander(t, 14, CALM)
+			age += dt
+			if leg == "strike" then
+				local up = (if Runs.beaten(t.ped) then 0 else 1) + (if other == nil or Runs.beaten(other) then 0 else 1)
+				Runs.tail = nil
+				Runs.hint = if up == 2 then "They know too much, both of 'em. Drop 'em." else "One still standing. He don't walk away."
+				if age > 8 and up > 0 then
+					age = 0
+					for _, p in { t.ped, other or t.ped } do
+						if not Runs.beaten(p) then
+							Runs.hostile(p)
+						end
+					end
 				end
-				return false
+				if up == 0 then
+					stop()
+					r.waiting = false
+				end
+				return up == 0 and not E.talking()
 			end
-			roll(t, dt, 14, CALM)
-			if d < 11 then
-				close += dt
+			local d = dist_to(t.ped, px, py)
+			local far = if leg == "drive" then 20 elseif leg == "pause" then 32 else 8
+			r.waiting = leg == "spy" or leg == "listen"
+
+			if d < far or leg ~= "drive" and leg ~= "pause" and d < 22 and not Runs.on_foot() then
+				sus += dt / (if leg == "pause" then 4 else 5)
 				if not warned then
 					warned = true
-					say_now("Too close! He's checking his mirror.", 2.5)
+					say_now(if leg == "drive" then "Too close! He's eyeballing his mirror." elseif leg == "pause" then "He's looking right at you! Back up!" else "Too close! He turned his head.", 2.5)
 				end
 			else
-				close = math.max(0, close - dt * 0.4)
-				warned = warned and close > 0
-				if d < 150 then
-					done += dt
-				end
+				sus = math.max(0, sus - dt * 0.07)
+				warned = warned and sus > 0.05
 			end
-			lost = if d > 200 then lost + dt else 0
-			if lost > 4 and not told then
-				told = true
-				say_now("You're losing him! Speed up, follow the pink marker.", 3)
-			elseif lost == 0 then
-				told = false
-			end
-			if close > 6 then
-				Runs.bar = nil
+			Runs.bar = { part = math.min(1, sus), text = "HIS SUSPICION" }
+			if sus >= 1 then
+				stop()
 				Runs.fail("he spotted you.")
 				return false
-			elseif lost > 25 then
-				Runs.bar = nil
-				Runs.fail("you lost him.")
+			end
+
+			if leg == "drive" or leg == "pause" then
+				watch_car(t, dt, "FOLLOW")
+				Runs.tail = { e = t.ped, far = 45 }
+				lost = if d > 220 then lost + dt else 0
+				if lost > 4 and not told then
+					told = true
+					say_now("You're losing him! Hit the gas, yellow marker!", 3)
+				elseif lost == 0 then
+					told = false
+				end
+				if lost > 25 then
+					stop()
+					Runs.fail("you lost him.")
+					return false
+				end
+			end
+
+			if leg == "pause" then
+				Runs.hint = string.format("He smells something. Stop and play dead, no closer than 35 m. You're at %d m.", math.floor(d))
+				if age > 8 then
+					paused = true
+					say_now("Didn't see a thing. He's rolling again.", 3)
+					drive_to(t, goto_, 14, CALM, 6)
+					next_leg("drive")
+				end
+				return false
+			elseif leg == "drive" then
+				Runs.hint = string.format("Don't crowd him, don't lose him. 25 to 150 m behind. You're at %d m.", math.floor(d))
+				local left = if goto_ ~= nil then dist_to(t.car, goto_.x, goto_.y) else 999
+				roll(t, dt, 14, CALM, if goto_ ~= nil then function()
+					drive_to(t, goto_, 14, CALM, 6)
+				end else nil)
+				box.total = (box.total or 0) + dt
+				if goto_ ~= nil and not paused and left < long * 0.55 and left > 120 then
+					pcall(call, "TASK::TASK_VEHICLE_TEMP_ACTION", "h,h,i32,i32->", t.ped, t.car, 1, 8000)
+					say_now("He's braking! Stop, he's checking his six!", 3.5)
+					next_leg("pause")
+					return false
+				end
+				if left < 130 and other == nil and not asked and dist_to(t.car, px, py) < 200 then
+					asked = true
+					spot_ = kerb(goto_)
+				end
+				if left < 20 or left < 70 and t.stuck >= 1 or box.total > (if goto_ ~= nil then 170 else 70) then
+					if spot_ == nil or left > 60 then
+						local _, x, y, z = pcall(call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", t.car, true)
+						spot_ = kerb(if type(x) == "number" then { x = x, y = y, z = z } else { x = px, y = py, z = pz - 1 })
+					end
+					E.gps_off()
+					pcall(call, "TASK::TASK_VEHICLE_TEMP_ACTION", "h,h,i32,i32->", t.ped, t.car, 1, 1500)
+					say_now("He's parking. Well, well, he's got company.", 4)
+					next_leg("walk")
+				end
+			end
+
+			if spot_ ~= nil and box.sent == nil then
+				box.sent = true
+				Make.add("run", "ped", s[6], spot_.x, spot_.y, spot_.z + 1, 0, function(p: string?)
+					if p == nil or Runs.now ~= r then
+						if p ~= nil then
+							Make.let_go(p)
+						end
+						box.alone = true
+						return
+					end
+					table.insert(r.cast, p)
+					other = p
+					pcall(call, "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", p, true)
+					Runs.pose(p, Runs.POSES[1])
+				end)
+			end
+			if leg == "drive" then
 				return false
 			end
-			Runs.bar = { part = math.min(1, done / s[4]), text = "TAILING" }
-			Runs.hint = string.format("Follow without being seen: between 15 and 150 m. He's %d m away.", math.floor(d))
-			if done >= s[4] then
-				for _, l in s[6] do
-					say(l, 4)
+
+			Jobs.eye = { e = t.ped, text = "LISTEN IN", run = r }
+			Runs.tail = { e = t.ped, far = 18 }
+			if leg == "walk" then
+				Runs.hint = if Runs.on_foot() then "He's meeting somebody. Walk over, easy on the boots." else "He's meeting somebody. Hide the bike and walk the rest."
+				if age > 1.5 and not box.out then
+					box.out = true
+					pcall(call, "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", t.ped, 0, 0)
+				end
+				if age > 4 and not box.walk then
+					box.walk = true
+					pcall(call, "TASK::TASK_GO_TO_COORD_ANY_MEANS", "h,v3,f32,h,b,u32,f32->", t.ped, spot_.x + 0.9, spot_.y + 0.7, spot_.z, 1.3, E.NO_ONE, false, 0, -1)
+				end
+				if box.walk and (other ~= nil or box.alone) and (dist_to(t.ped, spot_.x, spot_.y) < 2.4 or age > 18) then
+					pcall(call, "TASK::CLEAR_PED_TASKS", "h,b,b->", t.ped, true, false)
+					if other ~= nil then
+						pcall(call, "TASK::CLEAR_PED_TASKS", "h,b,b->", other, true, false)
+						face(t.ped, other)
+						face(other, t.ped)
+					end
+					next_leg("spy")
+				end
+			elseif leg == "spy" then
+				Runs.grab = nil
+				if not Runs.on_foot() then
+					Runs.hint = "They can hear that bike three blocks away. Leave it and walk."
+				elseif d > 26 then
+					Runs.hint = string.format("Can't hear shit from here. Get closer, under 25 m. You're at %d m.", math.floor(d))
+				else
+					Runs.hint = "That's close enough. Shut up and listen."
+					box.near = (box.near or 0) + dt
+					if box.near > 1 then
+						for i, l in s[7] do
+							local line = words(l)
+							local name = string.match(line, "^(.-) : ")
+							if name ~= nil then
+								E.Talk.cast[name] = if i % 2 == 1 or other == nil then t.ped else other
+							end
+							say(line, 4.5)
+						end
+						next_leg("listen")
+					end
+				end
+			elseif leg == "listen" then
+				Runs.hint = "Shut up and listen. One more step and they'll make you."
+				if age > 1 and not E.talking() then
+					for _, l in s[8] do
+						say(l, 4)
+					end
+					if s[9] then
+						Runs.bar = nil
+						r.waiting = false
+						for _, p in { t.ped, other or t.ped } do
+							Runs.aim(p)
+							Runs.hostile(p)
+						end
+						next_leg("strike")
+						return false
+					end
+					say("You heard enough. Get out of there, quiet.", 4)
+					next_leg("leave")
+				end
+			elseif leg == "leave" then
+				Runs.tail = { e = t.ped, far = 60 }
+				Runs.hint = string.format("Slip out of there, 40 m from them. You're at %d m.", math.floor(d))
+				if d > 40 and not E.talking() then
+					stop()
+					r.waiting = false
+					return true
 				end
 			end
 			return false
@@ -1316,9 +1717,9 @@ local BACK = { "It backs up... and leaves. Some lost guy, maybe.", "Reverse. The
 local MODELS = { "emperor", "primo", "buccaneer", "stanier", "manana", "bison" }
 local RIDES, CLUB_RIDES = { "esskey", "enduro", "sanchez" }, { "zombieb", "nightblade2", "avarus", "sovereign107" }
 local CIVIL = { "a_m_x_aa_genpopredneckrural_00", "a_m_x_aa_genpoprural_casual_xxl_mid_00", "a_m_x_aa_genpoprural_mixed_mixed_mid_00" }
-local HOME = { "Biker : So @N, playing statue?", "Biker : Still standing? I'll bring you a coffee. Nah, I'm kidding.", "Biker : Road's clear. Didn't see anyone.", "Biker : Watch my bike, @N." }
-local WALK = { "Biker : Hey @N. Anything going on?", "Biker : If anyone asks, I'm not here.", "Biker : Hang in there. I'll drink to your health.", "Biker : Seen my wife? No? Perfect." }
-local QUIET = { "Biker : Nothing. Not a soul. Those are the best nights.", "Biker : Watch is over, @N. Go have a drink.", "Biker : Everybody's home and nobody got shot. Nice work." }
+local HOME = V("guard_start")
+local WALK = V("guard_go")
+local QUIET = V("guard_end")
 Runs.extra.watch = function(_st: any, s: any, spot: any, words: any): any
 	local place, secs, text = spot(s[2]), s[3], words(s[4])
 	local posts = nil :: { any }?
@@ -1573,7 +1974,7 @@ Runs.extra.watch = function(_st: any, s: any, spot: any, words: any): any
 					end
 				end
 				Runs.bar = { part = math.min(1, horde.down / ASSAULT), text = string.format("RIVALS  %d / %d", horde.down, ASSAULT) }
-				Runs.hint = string.format("Defend the club! %d left. Out of ammo? The weapon crate is at the yellow marker.", horde.left or ASSAULT)
+				Runs.hint = string.format("They want your house! %d more to drop. Empty? Gun crate's at the yellow marker.", horde.left or ASSAULT)
 				rest -= dt
 				if crate_ ~= nil and rest <= 0 and Runs.on_foot() and WorldNav.dist2d(px, py, crate_.x, crate_.y) < 2.4 then
 					Runs.grab = { x = crate_.x, y = crate_.y, z = crate_.z + 0.6, text = "RELOAD AND HEAL", run = arm_up, fight = true }
@@ -1582,7 +1983,7 @@ Runs.extra.watch = function(_st: any, s: any, spot: any, words: any): any
 				end
 				local p = posts[1]
 				if WorldNav.dist2d(px, py, p.x, p.y) > 180 then
-					Runs.fail("you abandoned your post.")
+					Runs.fail("you deserted your post.")
 					return false
 				end
 				if horde.done then
@@ -1601,14 +2002,14 @@ Runs.extra.watch = function(_st: any, s: any, spot: any, words: any): any
 			local p = posts[(round - 1) % 2 + 1]
 			local d = WorldNav.dist2d(px, py, p.x, p.y)
 			if not started then
-				Runs.hint = string.format("Watch %d of 3. Go to the yellow marker, then F.", round)
+				Runs.hint = string.format("Round %d of 3. Your post's at the yellow marker: F.", round)
 				r.waiting = d < 6
 				local function begin()
 					Runs.grab = nil
 					started, left = true, secs
 					Runs.pose(player(), Runs.ANIMS.garde)
 					posed = 4
-					say_now(if round == 3 then "Last round. Stay sharp. There are guns in the crate." else "Keep your eyes open. You can move, but stay close.", 4)
+					say_now(if round == 3 then "Last round. It always goes bad on the last one. Guns are in the crate." else "Eyes open. Walk around if you want, just don't wander off.", 4)
 				end
 				if d < 2.4 and Runs.on_foot() then
 					Runs.grab = { x = p.x, y = p.y, z = p.z + 0.8, text = "STAND GUARD", run = begin }
@@ -1640,7 +2041,7 @@ Runs.extra.watch = function(_st: any, s: any, spot: any, words: any): any
 				return false
 			end
 			left -= dt
-			Runs.hint = string.format("Watch %d of 3. Keep an eye on the road and stay close.", round)
+			Runs.hint = string.format("Round %d of 3. Watch the road and don't wander off.", round)
 			Runs.bar = { part = math.min(1, part), text = string.format("GUARD  %d:%02d", math.max(0, left) // 60, math.max(0, left) % 60) }
 			local e = plan[at]
 			if e ~= nil and secs - left > e.t then
@@ -1688,7 +2089,131 @@ Runs.extra.watch = function(_st: any, s: any, spot: any, words: any): any
 				E.blips:cleanup()
 				local q = posts[(round - 1) % 2 + 1]
 				goal.add(q.x, q.y, q.z, false)
-				say_now(string.format("All quiet. Switch posts. Watch %d of 3.", round), 4)
+				say_now(string.format("Not a soul. Switch posts. Round %d of 3.", round), 4)
+			end
+			return false
+		end,
+	}
+end
+
+local HAULS = {
+	bijou = { item = 0xF0C21B48, x = -1220.9, y = 2906.3, z = 12.2, all = 3, quiet = 2.5, strike = true, text = "TAKE THE NECKLACE" },
+	planque = { item = 0x446B2FFD, x = -3383.4, y = 2816.1, z = 13.4, all = 4, quiet = 9, strike = false, text = "GRAB THE BAGGIES" },
+} :: { [string]: any }
+local function owned(item: number): number
+	local ok, id = pcall(call, "INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED", "h->i32", player())
+	if not ok then
+		return 0
+	end
+	local ok_n, n = pcall(call, "INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", "i32,u32,b->u64", id, item, false)
+	return if ok_n then (if type(n) == "number" then n else tonumber(n) or 0) else 0
+end
+
+Runs.extra.jewel = function(_st: any, s: any, spot: any, _words: any): any
+	local place, at = spot(s[2]), HAULS[s[2]]
+	local phase, had, last, rest, close, calm, look = "go", 0, 0, 0.0, 0.0, 0.0, 0.0
+	local hello, outside = false, 0.0
+	local function tell(text: string)
+		Runs.hint = text
+		say(text, 5)
+	end
+	local function speak(list: { string })
+		for _, l in list do
+			say(l, 4)
+		end
+	end
+	local function taken()
+		phase, calm = "run", 0
+		Runs.grab = nil
+		E.gps_off()
+		speak(s[8])
+		if s[6] ~= "" then
+			tell(s[6])
+		end
+	end
+	return {
+		hint = s[3],
+		enter = function()
+			E.gps_to(place)
+			say(s[3], 5)
+		end,
+		tick = function(dt: number): boolean
+			local px, py, pz = here()
+			local d = WorldNav.dist2d(px, py, at.x, at.y)
+			if phase == "run" then
+				if s[6] == "" then
+					return not E.talking()
+				end
+				local ok, stars = pcall(call, "PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", player())
+				local hot = ok and type(stars) == "number" and stars > 0
+				calm = if hot or d < 60 then 0 else calm + dt
+				return calm > 5 and not E.talking()
+			end
+			if phase == "go" then
+				if d > 22 or math.abs(pz - at.z) > 4 then
+					return false
+				end
+				phase = "there"
+				had = owned(at.item)
+				last = had
+				E.gps_off()
+				goal.add(at.x, at.y, at.z, false)
+				if not at.strike and not hello then
+					hello = true
+					speak(s[7])
+				end
+				tell(s[4])
+				return false
+			end
+			if d > 90 then
+				phase, close = "go", 0
+				Runs.grab = nil
+				E.gps_to(place)
+				tell(s[3])
+				return false
+			end
+			look += dt
+			if look > 0.3 then
+				look = 0
+				local n = owned(at.item)
+				if n ~= last then
+					last, rest = n, 0
+					vise.log(string.format("[FC] butin du jeu : %d", n))
+				end
+				had = math.min(had, last)
+			end
+			local on_it = d < 2.2 and Runs.on_foot()
+			local pressed = on_it and vise.input.just_pressed("F")
+			outside = if d > 3 and phase == "there" and Runs.on_foot() then outside + dt else 0
+			if outside > 40 then
+				outside = -60
+				Runs.hint = s[4] .. " If it's closed, get some sleep and come back in the daytime."
+				say("Closed? Get some sleep and come back in the daytime. The job will wait.", 6)
+			end
+			if phase == "there" and (pressed or not at.strike and on_it or last > had) then
+				phase = "take"
+				if at.strike and not hello then
+					hello = true
+					speak(s[7])
+				end
+				tell(s[5])
+			end
+			if last > had then
+				rest += dt
+				if rest > (if last - had >= at.all then 1.5 else at.quiet) then
+					taken()
+				end
+				return false
+			end
+			close = if not on_it then 0 elseif pressed then math.min(close, 8) else close + dt
+			if close > 20 and Runs.grab == nil then
+				Runs.grab = { x = at.x, y = at.y, z = at.z, text = at.text, run = function()
+					Runs.grab = nil
+					vise.log("[FC] rien à prendre ici, le mod donne le butin")
+					taken()
+				end }
+			elseif not on_it then
+				Runs.grab = nil
 			end
 			return false
 		end,
@@ -1740,7 +2265,7 @@ Runs.extra.smash = function(_st: any, s: any, spot: any, words: any): any
 			if not armed and d < 20 and Runs.on_foot() then
 				armed = true
 				give(player(), BAT, 1)
-				say_now("There's a bat with your weapons. Use it.", 3)
+				say_now("There's a bat with your weapons. Enjoy yourself.", 3)
 			end
 			wait += dt
 			if wait > 0.25 then
@@ -1760,7 +2285,7 @@ Runs.extra.smash = function(_st: any, s: any, spot: any, words: any): any
 				end
 			end
 			Runs.bar = if d < 12 then { part = math.min(1, hits / s[4]), text = "BODY WORK" } else nil
-			Runs.hint = "Smash the car at the yellow marker with the bat."
+			Runs.hint = "Car's at the yellow marker. Take it apart with the bat."
 			return false
 		end,
 	}
@@ -1945,6 +2470,97 @@ local function is_there(e: string): boolean
 	return ok and yes == true
 end
 
+local late, look_wait, path_wait = {} :: { [string]: number }, 0.0, 0.0
+regroup = function(dt: number)
+	look_wait += dt
+	if look_wait < 0.5 then
+		return
+	end
+	dt, look_wait = look_wait, 0
+	path_wait += dt
+	local aim = goal.aim
+	if aim ~= nil and Runs.now ~= nil and path_wait > 2.5 and goal.route and Jobs.eye == nil then
+		path_wait = 0
+		local ok, x, y, z = pcall(call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", aim, true)
+		if ok and type(x) == "number" and alive(aim) and dist_to(aim, here()) > 50 then
+			E.blips:start_gps_route(3, x, y, z, { color = WorldNav.COLORS.YELLOW })
+		end
+	end
+	local team = {} :: { any }
+	for _, e in Runs.Escort.riders do
+		table.insert(team, e)
+	end
+	for _, m in Runs.Crew.mates do
+		table.insert(team, m)
+	end
+	if #team == 0 then
+		table.clear(late)
+		return
+	end
+	local px, py, pz = here()
+	local mine = E.vehicle_of(player())
+	local most = if mine ~= nil then 110 else 45
+	for i, m in team do
+		if not alive(m.ped) then
+			continue
+		end
+		local d = dist_to(m.ped, px, py)
+		late[m.ped] = if d > most then (late[m.ped] or 0) + dt else 0
+		if late[m.ped] < (if d > 250 then 1 else 3) then
+			continue
+		end
+		local bx, by, bz = nil :: number?, 0, 0
+		if mine ~= nil then
+			for k = #Runs.Escort.trail, 1, -1 do
+				local t = Runs.Escort.trail[k]
+				local back = WorldNav.dist2d(t.x, t.y, px, py)
+				if back > 14 and back < 90 and E.project(t.x, t.y, t.z + 0.5) == nil then
+					bx, by, bz = t.x, t.y, t.z
+					break
+				end
+			end
+		end
+		for try = 0, 15 do
+			if bx ~= nil then
+				break
+			end
+			local a = try * 2.4 + i
+			local far = 12 + try % 4 * 4
+			local x, y = px + math.cos(a) * far, py + math.sin(a) * far
+			local z, exact = WorldNav.resolve_ground_z(x, y, pz, pz - 1, { request_collision = false, probe_offsets = { 2.5 }, fallback_heights = {}, use_approx_fallback = false })
+			if exact and math.abs(z - (pz - 1)) < 3 and not Make.roof(x, y, z) and (E.project(x, y, z + 1) == nil or late[m.ped] > 6) then
+				bx, by, bz = x, y, z
+			end
+		end
+		if bx == nil then
+			continue
+		end
+		late[m.ped] = 0
+		local bike = E.vehicle_of(m.ped) or m.bike
+		if bike ~= nil and is_there(bike) and bike ~= mine then
+			pcall(call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", bike, bx, by, bz + 0.6, false, false, false, 0)
+			pcall(call, "ENTITY::SET_ENTITY_HEADING", "h,f32->", bike, WorldNav.heading_between(bx, by, px, py))
+			pcall(call, "VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", "h,b,i32,b->b", bike, true, 0, true)
+			if mine ~= nil then
+				seat(m.ped, bike, -1)
+			elseif E.vehicle_of(m.ped) ~= nil then
+				pcall(call, "TASK::TASK_LEAVE_ANY_VEHICLE", "h,i32,i32->", m.ped, 0, 0)
+			end
+		end
+		if E.vehicle_of(m.ped) == nil then
+			pcall(call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", m.ped, (bx :: number) + 1.2, by, bz + 1, false, false, false, 0)
+			pcall(call, "TASK::TASK_GO_TO_ENTITY", "h,h,i32,f32,f32->", m.ped, player(), -1, 4, 2)
+		end
+		if m.order ~= nil then
+			m.order = -100
+		end
+		if m.order_at ~= nil then
+			m.order_at = -100
+		end
+		vise.log(string.format("[FC] frère semé à %d m : ramené près de toi", math.floor(d)))
+	end
+end
+
 local function contact(place: string, model: string?): any
 	local r = Runs.now
 	local x, y, z = Runs.meet_spot(place)
@@ -1999,7 +2615,7 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 				end
 			end
 		end
-		Runs.hint = if got == 0 then "Pick up " .. Runs.said(kind) .. " at the yellow marker with F. The game gives you a bag."
+		Runs.hint = if got == 0 then "Pick up " .. Runs.said(kind) .. " at the yellow marker with F."
 			else string.format("Pick it all up: %d left.", #bits)
 		if got > 0 and #bits == 0 then
 			rest += dt
@@ -2034,7 +2650,7 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 		Runs.grab = nil
 		r.waiting = d < 8
 		if c.ped ~= nil and not alive(c.ped) then
-			Runs.fail("your contact is dead.")
+			Runs.fail("your contact's dead.")
 			return false
 		end
 		local function done()
@@ -2067,7 +2683,7 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 		end
 		Runs.hint = if d > 6 then "Take the bag to the guy at the yellow marker."
 			elseif state == "worn" then "Put the bag down in front of him: open the weapon wheel, Items, Loot bag, then R to drop it."
-			else "You don't have the bag anymore. Go get it."
+			else "You lost the bag? Go back and get it!"
 		if d < 2.6 and Runs.on_foot() then
 			idle += dt
 			if state ~= "worn" and idle > 8 or idle > 45 then
@@ -2120,32 +2736,14 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 	}
 end
 
+Runs.BAGS.collier = "prop_am_jewel_necklace_02a"
 for kind, name in { bijoux = "THE JEWELRY", ecsta = "THE ECSTASY", champis = "THE MUSHROOMS", steroides = "THE STEROIDS" } do
 	Runs.BAGS[kind], Runs.NAMES[kind] = Runs.LOOT[kind], name
 end
 
-local RIDE = {
-	"Biker : The club told me to supervise. I'm supervising.",
-	"Biker : You drive like my ex-wife. She's dead.",
-	"Biker : Right. ... No, the other right.",
-	"Biker : Don't touch the radio.",
-	"Biker : Use your blinker. We're criminals, not animals.",
-	"Biker : I did this run with a prospect once. He's buried nearby.",
-	"Biker : If we get pulled over, we deliver flowers.",
-	"Biker : See the cop? Don't look at the cop. You looked at the cop.",
-	"Biker : I'm hungry. You hungry?",
-	"Biker : Watch the potholes. My back's got forty years of club in it.",
-	"Biker : That's my hometown. Speed up, I owe everybody money.",
-	"Biker : On bikes we'd be done by now. But try hauling this on a bike.",
-}
-local LOADS = {
-	"Biker : Lift with your knees. Or don't come crying later.",
-	"Biker : I'd help, but I'm supervising.",
-	"Biker : Easy with that. It costs more than you.",
-	"Biker : The last guy loaded twice as fast. He was scared, though.",
-	"Biker : I got a doctor's note. A real one. Almost.",
-}
-local FIGHT = { "Biker : They're here! I'll guard the van!", "Biker : Go, I've got you covered! With my eyes!", "Biker : On the left! ... My left!" }
+local RIDE = V("van")
+local LOADS = V("van_load")
+local FIGHT = V("van_fight")
 local mate = nil :: any
 
 function Runs.copilot(van: string, r: any)

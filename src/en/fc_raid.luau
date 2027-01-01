@@ -391,11 +391,11 @@ function Raid.finish(won: boolean, alone: boolean?)
 		if alone then
 			say("Sergeant-at-Arms : We held. Without you. Next round's on you.", 4)
 		else
-			local pay = 600 + 300 * r.wave
+			local pay = 200 + 100 * r.wave
 			E.reward(pay, 3)
 			say_now(name .. " is still standing!", 4)
 			say("Sergeant-at-Arms : Look at them run. Tonight, you drink for free.", 4)
-			say(string.format("The club gives you $%d. Reputation: +3.", pay), 4)
+			say(string.format("The club gives you $%d. Reputation: +1.5.", pay), 4)
 			E.happened("raid")
 		end
 	else
@@ -424,7 +424,7 @@ function Raid.hud()
 	if r.phase == "fight" or r.phase == "rest" then
 		local waves = Raid.waves()
 		title = string.upper(r.gang.name) .. string.format("  -  WAVE %d / %d", r.wave, waves)
-		sub = if r.phase == "rest" then "Reload. More on the way." else string.format("%d still standing.", r.up or #r.foes)
+		sub = if r.phase == "rest" then "Reload. They got cousins." else string.format("%d still standing.", r.up or #r.foes)
 	else
 		title = string.format("ATTACK: %s IN %s", string.upper(SPOTS[r.b.place].name), clock_text(r.left))
 		sub = if r.carry then "End: place the barrier here" elseif r.phase == "prep" then "Get ready: the gun crate is at the yellow marker." elseif not r.answered then "End: answer (road, teleport)" else r.gang.name .. " are on their way."
@@ -478,7 +478,7 @@ function Raid.tick(dt: number)
 	else
 		r.away += dt
 		if r.away > 25 then
-			say_now("You abandoned your brothers.", 3)
+			say_now("You ditched your brothers.", 3)
 			Raid.finish(false)
 			return
 		end
