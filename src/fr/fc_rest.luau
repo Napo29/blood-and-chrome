@@ -523,7 +523,7 @@ function Chapel.praise(name: string)
 end
 
 Runs.WORN = {}
-for _, kind in { "sac", "argent", "herbe", "coke", "pilules", "meth", "cigarettes", "armes", "munitions", "outils", "dossier", "disque", "enveloppe", "telephone", "soins", "courses", "alcool", "bijoux", "ecsta", "champis", "steroides" } do
+for _, kind in { "sac", "argent", "herbe", "coke", "pilules", "meth", "cigarettes", "armes", "munitions", "outils", "dossier", "disque", "enveloppe", "telephone", "soins", "courses", "alcool", "bijoux", "collier", "ecsta", "champis", "steroides" } do
 	Runs.WORN[kind] = true
 end
 Runs.GOODS = {

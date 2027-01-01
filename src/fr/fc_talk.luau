@@ -9,185 +9,8 @@ local NICKS = {
 	woman = { "Roxy", "Viper", "Cherry", "Dixie", "Raven", "Jolene", "Storm", "Trigger" },
 }
 
-local LINES: { [string]: { { string } } } = {
-	any = {
-		{ "@ : Alors, @A, tu tiens le coup ?", "Toi : J'ai connu pire.", "@ : Attends la semaine prochaine." },
-		{ "@ : Ici, on n'abandonne personne. Même mort, on te ramène.", "Toi : C'est rassurant. Je crois." },
-		{ "@ : 1982. Le club a survécu à tout : les flics, les cartels, trois ouragans.", "Toi : Et la cuisine de Bones ?", "@ : Ça, on compte encore les morts." },
-		{ "@ : Ma femme veut que je raccroche.", "Toi : Et toi ?", "@ : Moi, je veux que ma femme arrête de demander." },
-		{ "@ : J'ai dormi trois heures. J'ai rêvé que je dormais.", "Toi : Bois un café.", "@ : J'en ai bu neuf. C'est pour ça." },
-		{ "@ : Tu sais pourquoi on roule devant les voitures au feu ?", "Toi : Pour partir les premiers ?", "@ : Pour qu'ils voient le gilet pendant deux minutes." },
-		{ "@ : Un touriste m'a demandé une photo. J'ai dit oui.", "Toi : T'es devenu gentil.", "@ : J'ai gardé le téléphone." },
-		{ "@ : J'ai arrêté de fumer.", "Toi : Depuis quand ?", "@ : Depuis cette clope-là. Non, celle d'après." },
-		{ "@ : Le médecin m'a dit d'éviter le stress.", "Toi : Et tu lui as dit que tu faisais quoi ?", "@ : Fleuriste." },
-	},
-	g1 = {
-		{ "@ : @N, c'est ça ? Retiens pas mon nom tout de suite. On sait pas encore si tu restes.", "Toi : Je reste.", "@ : Ils disent tous ça. Les verres sales sont là-bas." },
-		{ "@ : Qui a garé sa moto devant la porte ?", "Toi : C'est pas moi.", "@ : Ici, quand on sait pas qui c'est, c'est le prospect." },
-		{ "@ : Tu sais ce qu'il y a de bien avec un prospect ?", "Toi : Quoi ?", "@ : Il nettoie. Et il dit merci." },
-		{ "@ : Le vieux te regarde. C'est bon signe.", "Toi : Ou alors je lui dois une bière." },
-		{ "@ : Le jour où t'auras ton patch, tu pleureras. On pleure tous.", "Toi : T'as pleuré, toi ?", "@ : J'avais du gravier dans l'œil." },
-		{ "@ : Dernier prospect qui a répondu au sergent, il marche avec une canne.", "Toi : Je saurai me taire.", "@ : Voilà. Continue." },
-	},
-	g2 = {
-		{ "@ : T'as remarqué, @N ? Plus personne te demande de laver les verres.", "Toi : J'ai failli le faire ce matin. Par habitude.", "@ : Laisse. Y a des nouveaux pour ça." },
-		{ "@ : Avant, je comptais les billets derrière toi.", "Toi : Et maintenant ?", "@ : Maintenant, je les compte devant toi. C'est ça, la confiance." },
-		{ "@ : Tu portes nos couleurs depuis pas longtemps, et on parle déjà de toi à Vice City.", "Toi : En bien ?", "@ : En peur. C'est mieux." },
-		{ "@ : J'étais contre toi, au vote. Je te le dis en face.", "Toi : Et maintenant ?", "@ : Maintenant, je prends une balle pour toi. Pas dans la jambe, j'ai déjà donné." },
-	},
-	g3 = {
-		{ "@ : @N, y avait deux gars qui se disputaient une place au comptoir.", "Toi : Et alors ?", "@ : J'ai juste dit ton nom. Ils sont debout tous les deux, maintenant." },
-		{ "@ : C'est toi qui tiens la porte, maintenant.", "Toi : Ça te gêne ?", "@ : Non. Je dors mieux. C'est la porte qui dort mal." },
-		{ "@ : Ton prédécesseur, il criait tout le temps. Toi, tu dis rien.", "Toi : J'ai rien à dire.", "@ : C'est bien pire." },
-		{ "@ : Les nouveaux demandent si t'as déjà souri.", "Toi : Tu leur as répondu quoi ?", "@ : Une fois. Et qu'on a jamais retrouvé le type." },
-	},
-	g4 = {
-		{ "@ : Le président t'écoute plus que sa femme.", "Toi : Elle le sait ?", "@ : C'est elle qui me l'a dit, @N." },
-		{ "@ : Si le vieux lâche le marteau un jour, c'est pour toi.", "Toi : Il le lâchera pas.", "@ : Non. Faudra lui couper la main. Je plaisante. À moitié." },
-		{ "@ : Numéro deux du club... T'as un bureau, au moins ?", "Toi : J'ai une chaise à côté de la sienne.", "@ : C'est la plus chaude de la maison. Te brûle pas." },
-		{ "@ : Les gars te suivent. Fais gaffe où tu les emmènes.", "Toi : Devant. Toujours devant.", "@ : C'est la bonne réponse. C'est aussi celle des morts." },
-	},
-	g5 = {
-		{ "@ : Président @N. Ça sonne bien.", "Toi : Ça pèse, surtout.", "@ : Si un jour c'est trop lourd, tu le dis. On portera. Mais c'est toi devant." },
-		{ "@ : Tu te souviens de ton premier jour ? T'avais peur de la serveuse.", "Toi : J'ai toujours peur de la serveuse.", "@ : Voilà pourquoi t'es encore en vie, @N." },
-		{ "@ : Les gars veulent savoir où on va, cette année.", "Toi : Devant.", "@ : Je leur dis ça ?", "Toi : Dis-leur de faire le plein." },
-		{ "@ : Quand tu parles, maintenant, la salle se tait.", "Toi : C'est le gilet.", "@ : Non. Le gilet, on l'a tous." },
-		{ "@ : Y a un gamin dehors. Il veut te serrer la main.", "Toi : Dis-lui de rentrer chez lui.", "@ : C'est ce qu'on m'avait dit aussi." },
-	},
-	rookie = {
-		{ "@ : Je peux faire quelque chose, @A ?", "Toi : Respirer moins fort.", "@ : Tout de suite." },
-		{ "@ : C'est vrai ce qu'on raconte sur toi, @N ?", "Toi : On raconte quoi ?", "@ : Rien. Personne raconte rien. J'ai rien dit." },
-		{ "@ : J'ai lavé toutes les motos.", "Toi : La mienne aussi ?", "@ : Deux fois, @A." },
-	},
-	rookie1 = {
-		{ "@ : Toi aussi, t'es prospect ?", "Toi : Comme toi.", "@ : Alors la vaisselle, ce soir, on la joue à pile ou face." },
-		{ "@ : Combien de temps, avant le vote ?", "Toi : Personne sait. C'est fait exprès.", "@ : Je dors avec mes bottes, du coup." },
-	},
-	enforcer = {
-		{ "@ : J'ai mal aux mains.", "Toi : Faut taper moins fort.", "@ : Faut surtout qu'ils paient plus vite." },
-		{ "@ : Y en a qui collectionnent les timbres.", "Toi : Et toi ?", "@ : Des dents. Mais je garde que les belles." },
-		{ "@ : Je demande toujours poliment la première fois.", "Toi : Et la deuxième ?", "@ : Y en a jamais eu." },
-	},
-	captain = {
-		{ "@ : Dimanche, on roule. Deux cents bornes, et personne me double.", "Toi : Et si quelqu'un te double ?", "@ : Il rentre à pied. Avec son réservoir dans les bras." },
-		{ "@ : Je connais toutes les routes d'ici à Kalaga.", "Toi : Même celles qu'on prend pas ?", "@ : Surtout celles-là." },
-		{ "@ : Ton phare éclaire trop haut. Tu vas éblouir les chouettes.", "Toi : Elles porteront plainte.", "@ : Règle-le, @N. Je le répéterai pas." },
-	},
-	treasurer = {
-		{ "@ : Il manque douze dollars dans la caisse.", "Toi : C'est pas grand-chose.", "@ : C'est douze dollars. Je dors plus, @N." },
-		{ "@ : T'as gardé le ticket de l'essence ?", "Toi : On est des hors-la-loi.", "@ : Des hors-la-loi qui gardent leurs tickets." },
-	},
-	secretary = {
-		{ "@ : J'ai tout noté. Les votes, les dettes, les morts.", "Toi : Et moi, t'as noté quoi ?", "@ : Ton nom. Au crayon. Pour l'instant." },
-		{ "@ : Ta signature sur le registre, @N, c'est une honte.", "Toi : J'avais deux doigts cassés.", "@ : Ça aussi, c'est noté." },
-	},
-	vice = {
-		{ "@ : Le président décide. Moi, je fais en sorte que ça marche.", "Toi : Et quand ça marche pas ?", "@ : Alors c'est moi qui avais décidé." },
-		{ "@ : Je t'ai à l'œil, @N.", "Toi : J'ai fait quelque chose ?", "@ : Pas encore. C'est pour ça que je regarde." },
-	},
-	equal = {
-		{ "@ : On va pas se raconter d'histoires, @N. Les gars te regardent autant que moi.", "Toi : Ça te dérange ?", "@ : Ça me repose." },
-		{ "@ : Quand j'ai pris ma place à la table, je savais même pas quoi faire de mes mains.", "Toi : Et tu as trouvé ?", "@ : Un verre dans l'une. L'autre sur l'arme." },
-	},
-	night = {
-		{ "@ : La nuit, l'État est à nous.", "Toi : Et le jour ?", "@ : Le jour, on dort." },
-		{ "@ : T'entends ? Les grenouilles se sont tues.", "Toi : Et alors ?", "@ : Alors quelqu'un marche dans le marais." },
-		{ "@ : À cette heure-ci, y a que nous, les flics et les alligators.", "Toi : Dans quel ordre ?", "@ : Du plus gentil au moins gentil. Je te laisse deviner." },
-	},
-	day = {
-		{ "@ : Quarante degrés et un gilet en cuir. On est vraiment des cons.", "Toi : Des cons qui ont de l'allure." },
-		{ "@ : Belle journée pour rouler.", "Toi : Belle journée pour n'importe quoi.", "@ : Pour se faire arrêter aussi. Reste sous la limite avec ton sac." },
-	},
-	qg = {
-		{ "@ : La serveuse connaît le nom de tous mes ex.", "Toi : Elle en pense quoi ?", "@ : Elle me fait des prix." },
-		{ "@ : Tu vois les photos au mur ? Chaque cadre, c'est un frère qu'on a enterré.", "Toi : Y a encore de la place.", "@ : Justement. Laisse-la vide." },
-		{ "@ : Doc Shotgun, sur la photo. Il soignait les gens, et il soignait les problèmes.", "Toi : Avec le même outil ?", "@ : T'as compris le surnom." },
-		{ "@ : Le parking est encore dégueulasse.", "Toi : Me regarde pas comme ça." },
-	},
-	garage = {
-		{ "@ : T'as vu l'Avarus ? Une merveille.", "Toi : Un jour, elle sera à moi.", "@ : Fais la queue. Elle commence par moi." },
-		{ "@ : Une moto, ça ne ment jamais. Si elle fait du bruit, c'est qu'elle a mal.", "Toi : Et toi, quand tu fais du bruit ?", "@ : C'est le chili." },
-		{ "@ : Quelqu'un a rangé mes clés par taille. Qui a fait ça ?", "Toi : C'est mieux, non ?", "@ : Je trouve plus rien. Je vais tuer quelqu'un." },
-	},
-	depot = {
-		{ "@ : Touche à rien. Respire pas trop fort non plus.", "Toi : C'est si dangereux ?", "@ : Demande au dernier. Enfin, à ce qui reste." },
-		{ "@ : Officiellement, on vend du ciment.", "Toi : Et on en vend ?", "@ : Une fois. Le client était surpris." },
-		{ "@ : Si l'inspecteur du travail passe, tu cours.", "Toi : Vers où ?", "@ : Vers lui. Faut pas qu'il ressorte." },
-	},
-	farm = {
-		{ "@ : L'air de la campagne, les oiseaux, les plants...", "Toi : Les barbelés.", "@ : Ça tient les vaches. Et les voisins." },
-		{ "@ : Le fermier parle à ses plantes.", "Toi : Elles répondent ?", "@ : À la bonne dose, oui." },
-	},
-	road = {
-		{ "@ : Ici, on n'est pas chez nous. Garde les yeux ouverts.", "Toi : J'ai même ceux de derrière." },
-		{ "@ : Trois cents bornes, et pas un seul flic. J'aime pas ça.", "Toi : T'aimes jamais rien.", "@ : C'est pour ça que je suis vivant." },
-	},
-	won = {
-		{ "@ : On m'a raconté ta dernière mission. Propre.", "Toi : Presque propre.", "@ : Presque, c'est le mot. Change de chemise." },
-		{ "@ : C'est toi qui as réglé cette histoire ? Le vieux a souri.", "Toi : Il sait faire ça ?", "@ : Ça nous a tous inquiétés." },
-		{ "@ : T'as fait du bon boulot. Je te le dirai pas deux fois.", "Toi : Tu peux répéter ?", "@ : Dégage." },
-	},
-	raid = {
-		{ "@ : T'as vu leur tête quand on a ouvert le feu ?", "Toi : J'ai surtout vu leur dos.", "@ : C'est ça que je préfère." },
-		{ "@ : J'ai compté onze trous dans le mur.", "Toi : On rebouche ?", "@ : Jamais. Ça fait parler les touristes." },
-		{ "@ : T'es resté. D'autres auraient couru.", "Toi : J'avais pas fini ma bière.", "@ : Voilà. Ça, c'est un frère." },
-	},
-	lost = {
-		{ "@ : J'ai su que ça a mal tourné.", "Toi : Ça arrivera plus.", "@ : Ça arrivera. L'important, c'est d'être encore là pour le raconter." },
-		{ "@ : Tout le monde se plante. Moi, une fois, j'ai braqué la mauvaise banque.", "Toi : Y a des bonnes banques ?", "@ : Celle-là, le directeur, c'était mon beau-frère." },
-	},
-	dry = {
-		{ "@ : Le bar est vide. Plus une goutte. Tu te rends compte ?", "Toi : Je vais aller chercher des caisses.", "@ : Vite. Y en a un qui a commencé à boire de l'eau." },
-	},
-	hot = {
-		{ "@ : Un gars des stups pose des questions sur toi.", "Toi : Il a l'air de quoi ?", "@ : D'un gars qui a ta photo. Va voir Cole." },
-	},
-	carry = {
-		{ "@ : T'as un beau sac. Il sent bon, ton sac.", "Toi : Touche pas à mon sac.", "@ : Je touche pas. Je renifle." },
-	},
-	story = {
-		{ "@ : Un hiver, on a roulé jusqu'à Kalaga sous la pluie. Dix-huit motos.", "@ : À l'arrivée, on était dix-sept. On a fait demi-tour.", "Toi : Et vous l'avez trouvé ?", "@ : Dans un motel, au chaud, avec la patronne. On l'a frappé. Puis on a pris des chambres." },
-		{ "@ : Le premier président a gagné ce bar au poker.", "@ : Il avait une paire de deux. L'autre avait un brelan.", "Toi : Alors comment il a gagné ?", "@ : L'autre avait un brelan. Le président avait un fusil." },
-		{ "@ : Un fédéral s'est infiltré ici pendant onze mois.", "@ : Il roulait bien, il buvait bien. On l'aimait, ce con.", "Toi : Et après ?", "@ : Il a démissionné du FBI. C'est lui qui fait les comptes, maintenant. Non, je déconne. Il est dans le marais." },
-		{ "@ : Un jour, un alligator est entré par la porte de derrière.", "@ : Personne a bougé. Le sergent lui a servi une bière.", "Toi : Il l'a bue ?", "@ : Il a mangé le verre. On l'a gardé trois semaines." },
-		{ "@ : J'ai été marié quatre fois. Deux fois avec la même.", "Toi : Pourquoi la deuxième ?", "@ : Elle avait gardé ma moto." },
-	},
-	advice = {
-		{ "Toi : T'as un conseil pour moi ?", "@ : Ne ravitaille jamais en retard. Un bar sans bière, c'est une salle d'attente." },
-		{ "Toi : Un conseil ?", "@ : Au rendez-vous, compte leurs mains. Si y en a une de moins que prévu, tire." },
-		{ "Toi : Un conseil ?", "@ : Avec les gros clients, demande plus quand ils te connaissent. Pas avant. Avant, ils se vexent." },
-		{ "Toi : Un conseil ?", "@ : Change de coin quand tu vends. Au bout de dix clients, même les pigeons te balancent." },
-		{ "Toi : Un conseil ?", "@ : Garde la moto tournée vers la sortie. Toujours." },
-		{ "Toi : Un conseil ?", "@ : Quand le vieux se tait, tu te tais. Quand il rit, tu te méfies." },
-		{ "Toi : Un conseil ?", "@ : Achète ta part dans les affaires. L'argent qui dort au club, il travaille mieux que toi." },
-	},
-	smoke = {
-		{ "Toi : Tiens. Prends-en une.", "@ : T'es un bon, toi. Mon médecin te déteste déjà." },
-		{ "Toi : Une clope ?", "@ : Je te la rends demain.", "Toi : Tu m'en dois quarante." },
-		{ "Toi : Sers-toi.", "@ : Je prends le paquet. C'est ça, la fraternité." },
-	},
-	tease = {
-		{ "Toi : Ta moto fait un bruit de tondeuse.", "@ : Ta mère m'a dit la même chose.", "Toi : ... Bien joué." },
-		{ "Toi : T'as pris du ventre, non ?", "@ : C'est du muscle au repos." },
-		{ "Toi : C'est toi qui sens comme ça ?", "@ : C'est le cuir. Et un peu moi." },
-		{ "Toi : On m'a dit que t'avais fui, à Gellhorn.", "@ : J'ai contourné. Très vite. Dans l'autre sens." },
-	},
-	boss = {
-		{ "@ : Assieds-toi. Non, reste debout. J'aime bien voir qui tremble.", "Toi : Je tremble pas.", "@ : Je vois. C'est ça qui m'inquiète." },
-		{ "@ : J'ai enterré plus d'amis que tu n'en auras jamais.", "Toi : Je ferai en sorte de pas m'ajouter à la liste.", "@ : Personne le fait exprès, petit." },
-		{ "@ : Un club, c'est pas des motos. C'est des gens qui viennent quand tu appelles à trois heures du matin.", "Toi : Je viendrai.", "@ : Je sais. Sinon, tu serais pas là." },
-		{ "@ : L'argent, ça va, ça vient. Le respect, ça part qu'une fois.", "Toi : Je m'en souviendrai." },
-	},
-	sergeant = {
-		{ "@ : T'as les mains propres. C'est louche.", "Toi : Je les ai lavées.", "@ : Exactement ce que dirait un type qui a quelque chose à cacher." },
-		{ "@ : J'ai compté les armes ce matin. Il en manque zéro.", "Toi : C'est bien, non ?", "@ : D'habitude, il en manque deux. Quelqu'un prépare un truc." },
-		{ "@ : Si un jour je te dis « couche-toi », tu réfléchis pas.", "Toi : Je me couche.", "@ : Voilà. Ceux qui ont demandé pourquoi, ils sont au mur." },
-	},
-	woman = {
-		{ "@ : Un type au feu rouge m'a demandé si la moto était à mon mari.", "Toi : T'as répondu quoi ?", "@ : Que son nez, il était à lui. Plus maintenant." },
-		{ "@ : Je roule depuis mes quatorze ans. Et toi ?", "Toi : Depuis moins longtemps.", "@ : Ça se voit dans les virages." },
-	},
-}
+local LINES: { [string]: { { string } } } = require("fc_voices")
+Chat.lines = LINES
 
 local GATE: { { string } } = {
 	{ "Biker : Ouvrez, c'est le prospect, @N !", "Biker : C'est que @N. Laisse entrer, et cache la bonne bouteille." },
@@ -356,6 +179,252 @@ local function play(ped: string, pool: string)
 		local text = string.gsub(l, "^@", who)
 		E.say(text, math.clamp(#text * 0.06 + 1.2, 2.4, 6))
 	end
+end
+
+local Life = { on = vise.storage.get("chatter") ~= false, tick = 0.0, quiet = 6.0, place = nil :: string?, greeted = false, since = 0.0, still = 0.0,
+	x = 0.0, y = 0.0, seat = false, close = {} :: { [string]: number }, last = {} :: { [string]: number }, armed = 0.0, gas = 0.0, pair = 20.0, ride = 40.0, left = {} :: { [string]: number } }
+Chat.life = Life
+
+local function ready(key: string, gap: number): boolean
+	return E.clock() - (Life.last[key] or -1000) > gap
+end
+
+local function bark(ped: string, pool: string, key: string, look: boolean): boolean
+	local lines = draw(pool)
+	if lines == nil then
+		return false
+	end
+	local who = Chat.who(ped)
+	E.Talk.cast[who] = ped
+	if look then
+		E.face(ped)
+	end
+	for _, l in lines do
+		local text = string.gsub(l, "^@", who)
+		E.say(text, math.clamp(#text * 0.055 + 1, 2.2, 5.5))
+	end
+	Life.last[key], Life.quiet = E.clock(), 14
+	return true
+end
+
+local function duo(a: string, b: string, pool: string): boolean
+	local lines = draw(pool)
+	if lines == nil then
+		return false
+	end
+	local one, two = Chat.who(a), Chat.who(b)
+	if one == two then
+		return false
+	end
+	E.Talk.cast[one], E.Talk.cast[two] = a, b
+	for _, l in lines do
+		local text = string.gsub(string.gsub(l, "^@1", one), "^@2", two)
+		E.say(text, math.clamp(#text * 0.055 + 1, 2.2, 5.5))
+	end
+	Life.quiet = 18
+	return true
+end
+
+local function roll(chance: number): boolean
+	return math.random() < chance
+end
+
+local function hello(place: string): string
+	local g = E.Colors.level()
+	local h = E.Biz.hour()
+	local me = E.player()
+	local ok_h, life = pcall(call, "ENTITY::GET_ENTITY_HEALTH", "h->i32", me)
+	local ok_m, full = pcall(call, "ENTITY::GET_ENTITY_MAX_HEALTH", "h->i32", me)
+	local ok_w, stars = pcall(call, "PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me)
+	if ok_h and ok_m and type(life) == "number" and type(full) == "number" and full > 0 and life < full * 0.45 then
+		return "enter_hurt"
+	elseif ok_w and type(stars) == "number" and stars > 0 then
+		return "enter_hot"
+	elseif g == 1 and roll(0.5) then
+		return "enter_g1"
+	elseif g == 5 and roll(0.4) then
+		return "enter_g5"
+	elseif (g == 3 or g == 4) and roll(0.3) then
+		return "enter_g3"
+	elseif (h >= 22 or h < 5) and roll(0.3) then
+		return "enter_night"
+	end
+	return "enter_" .. place
+end
+
+local function goodbye(): string
+	local h = E.Biz.hour()
+	if E.Colors.level() == 1 and roll(0.45) then
+		return "leave_g1"
+	end
+	return if (h >= 22 or h < 5) and roll(0.35) then "leave_night" else "leave"
+end
+
+local function gossip(place: string?): string
+	local g, h = E.Colors.level(), E.Biz.hour()
+	if Chat.news ~= nil and E.clock() - Chat.news_at < 900 and roll(0.45) then
+		return "duo_" .. Chat.news
+	elseif g == 1 and roll(0.25) then
+		return "duo_you1"
+	elseif g >= 3 and roll(0.22) then
+		return "duo_you3"
+	elseif (h >= 22 or h < 5) and roll(0.25) then
+		return "duo_night"
+	elseif place ~= nil and roll(0.6) then
+		return "duo_" .. place
+	end
+	return "duo_any"
+end
+
+function Chat.live(dt: number)
+	Life.tick += dt
+	if Life.tick < 0.4 then
+		return
+	end
+	dt, Life.tick = Life.tick, 0
+	Life.quiet -= dt
+	Life.pair -= dt
+	Life.ride -= dt
+	local menu = E.Deal ~= nil and E.Deal.ui
+	if not Life.on or not E.member() or E.fighting() or E.step() == "chapel" or E.raid_on() ~= nil then
+		Life.quiet = math.max(Life.quiet, 5)
+		table.clear(Life.close)
+		return
+	end
+	local ok, px, py = E.WorldNav.player_coords()
+	if not ok then
+		return
+	end
+	local me = E.player()
+	local car = E.vehicle_of(me)
+	local moved = E.WorldNav.dist2d(px, py, Life.x, Life.y)
+	Life.x, Life.y = px, py
+	Life.still = if moved < 0.15 then Life.still + dt else 0
+	local busy = E.talking() or Life.quiet > 0 or (menu and menu.open())
+
+	local near: { { ped: string, d: number } } = {}
+	for ped in E.allies do
+		local d = E.dist_to(ped, px, py)
+		if d < 26 and E.alive(ped) then
+			table.insert(near, { ped = ped, d = d })
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.d < b.d
+	end)
+	local first = near[1]
+
+	if car ~= nil and moved / dt > 9 then
+		if Life.ride <= 0 and not busy then
+			for _, n in near do
+				if E.vehicle_of(n.ped) ~= nil and E.vehicle_of(n.ped) ~= car then
+					bark(n.ped, "ride", "ride", false)
+					Life.ride = 60 + math.random() * 70
+					break
+				end
+			end
+		end
+		return
+	end
+	if E.step() ~= "idle" then
+		return
+	end
+
+	local place = E.place()
+	if place ~= Life.place then
+		if place ~= nil and E.clock() - (Life.left[place] or -1000) > 75 then
+			Life.greeted, Life.since = false, 0
+		end
+		if Life.place ~= nil then
+			Life.left[Life.place] = E.clock()
+		end
+		Life.place = place
+	end
+	Life.since += dt
+
+	local up = car ~= nil
+	if up and not Life.seat and place ~= nil and first ~= nil and first.d < 15 and ready("leave", 150) and roll(0.7) and not busy then
+		bark(first.ped, goodbye(), "leave", false)
+		busy = true
+	end
+	Life.seat = up
+
+	if first == nil then
+		return
+	end
+	if up then
+		Life.gas = if Life.still > 0 and place ~= nil and first.d < 11 then Life.gas + dt else 0
+		if Life.gas > 7 and not busy and ready("bike", 160) and ready("leave", 12) then
+			bark(first.ped, "bike", "bike", false)
+		end
+		return
+	end
+	Life.gas = 0
+	if busy then
+		return
+	end
+
+	if place ~= nil and not Life.greeted and Life.since < 120 then
+		if first.d < 11 then
+			Life.greeted = true
+			bark(first.ped, hello(place), "enter", true)
+			return
+		end
+	end
+	if first.d < 1.15 and ready("bump", 30) then
+		local ok_t, hit = pcall(call, "ENTITY::IS_ENTITY_TOUCHING_ENTITY", "h,h->b", me, first.ped)
+		if ok_t and hit == true then
+			bark(first.ped, "bump", "bump", true)
+			return
+		end
+	end
+	local ok_w, armed = pcall(call, "WEAPON::IS_PED_ARMED", "h,i32->b", me, 7)
+	Life.armed = if ok_w and armed == true and place ~= nil and first.d < 9 then Life.armed + dt else 0
+	if Life.armed > 4 and ready("gun", 150) then
+		bark(first.ped, "gun", "gun", true)
+		return
+	end
+	for ped in Life.close do
+		if E.dist_to(ped, px, py) > 3.4 then
+			Life.close[ped] = nil
+		end
+	end
+	if first.d < 3.2 then
+		local t = (Life.close[first.ped] or 0) + dt
+		Life.close[first.ped] = t
+		if t > 7 and ready("loiter", 50) and ready("l" .. first.ped, 170) then
+			local _, role = Chat.who(first.ped)
+			local pool = if role == "president" then "loiter_boss" elseif role == "sergeant" then "loiter_sergeant"
+				elseif E.Colors.level() == 1 and roll(0.5) then "loiter_g1" else "loiter"
+			Life.last["l" .. first.ped] = E.clock()
+			bark(first.ped, pool, "loiter", true)
+			return
+		end
+	end
+	if Life.still > 50 and first.d < 9 and ready("idle", 240) then
+		bark(first.ped, "idle", "idle", true)
+		return
+	end
+	if Life.pair <= 0 then
+		for a = 1, #near do
+			for b = a + 1, #near do
+				local m, n = near[a], near[b]
+				if m.d < 12 and n.d < 13 and m.d > 1.6 then
+					local ok_a, ax, ay = pcall(call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", m.ped, true)
+					if ok_a and type(ax) == "number" and E.dist_to(n.ped, ax, ay) < 5 and duo(m.ped, n.ped, gossip(place)) then
+						Life.pair = 50 + math.random() * 60
+						return
+					end
+				end
+			end
+		end
+		Life.pair = 6
+	end
+end
+
+function Chat.one(pool: string, who: string): string?
+	local lines = draw(pool)
+	return if lines ~= nil then (string.gsub(lines[1], "^@", who)) else nil
 end
 
 function Chat.happened(what: string)

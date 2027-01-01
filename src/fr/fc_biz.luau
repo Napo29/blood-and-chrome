@@ -427,13 +427,31 @@ local function get_van(b: any, load: any): any
 				return false
 			end
 			if failed then
-				Runs.fail("la camionnette n'est pas là.")
+				Runs.fail("la camionnette est pas là.")
 				return false
 			end
-			Runs.hint = "Monte dans la camionnette, au point jaune."
+			Runs.hint = "La camionnette est au point jaune. Grimpe."
 			return load.van ~= nil and vehicle_of(player()) == load.van
 		end,
 	}
+end
+
+local function keep(load: any, dt: number)
+	load.look = (load.look or 0) + dt
+	if load.look < 0.5 then
+		return
+	end
+	load.look = 0
+	for i, e in load.boxes do
+		local ok, tied = pcall(call, "ENTITY::IS_ENTITY_ATTACHED_TO_ENTITY", "h,h->b", e, load.van)
+		if ok and tied == false and there(e) then
+			pcall(call, "PED::DETACH_CARRIABLE_ENTITY", "h,b,b->", e, true, true)
+			pcall(call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", e, false)
+			pcall(call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b->", e, false, false)
+			Runs.stow(e, load.van, i - 1)
+			vise.log(string.format("[FC] carton %d retombé, remis dans la camionnette", i))
+		end
+	end
 end
 
 local function drive(place: string, load: any, text: string): any
@@ -444,14 +462,17 @@ local function drive(place: string, load: any, text: string): any
 			say(text, 5)
 			Runs.trunk(load.van, false)
 		end,
-		tick = function(_dt: number): boolean
+		tick = function(dt: number): boolean
 			if not there(load.van) then
-				Runs.fail("la camionnette est perdue, et ce qu'il y avait dedans avec.")
+				Runs.fail("t'as perdu la camionnette, et tout ce qu'il y avait dedans.")
 				return false
+			end
+			if load.lifted then
+				keep(load, dt)
 			end
 			local ok, px, py = WorldNav.player_coords()
 			local with = ok and dist_to(load.van, px, py) < 60
-			Runs.hint = if with then text else "Retourne à la camionnette."
+			Runs.hint = if with then text else "Tu vas où ? Retourne à la camionnette."
 			return with and near(place, 45)
 		end,
 	}
@@ -471,7 +492,7 @@ local function load_up(b: any, place: string, load: any): any
 	local lift, idle = b.box == LIFTED, 0.0
 	local sliding, open_again = nil :: any, 0.0
 	return {
-		hint = "Gare la camionnette près du chargement, l'arrière tourné vers lui.",
+		hint = "Recule la camionnette cul au chargement.",
 		enter = function()
 			Runs.BAGS.carton = b.box
 			pcall(function()
@@ -495,7 +516,7 @@ local function load_up(b: any, place: string, load: any): any
 				return false
 			end
 			if not there(load.van) then
-				Runs.fail("la camionnette est perdue.")
+				Runs.fail("t'as perdu la camionnette.")
 				return false
 			end
 			if pile == nil then
@@ -547,12 +568,12 @@ local function load_up(b: any, place: string, load: any): any
 			end
 			if gap > 16 then
 				Runs.grab = nil
-				Runs.hint = string.format("Recule la camionnette vers le chargement : l'arrière est à %d m.", math.floor(gap))
+				Runs.hint = string.format("Recule encore : le cul de la camionnette est à %d m du chargement.", math.floor(gap))
 				return false
 			end
 			if not Runs.on_foot() then
 				Runs.grab = nil
-				Runs.hint = "Descends et charge la camionnette."
+				Runs.hint = "Descends. Ça va pas se charger tout seul."
 				return false
 			end
 			if not paid then
@@ -578,6 +599,8 @@ local function load_up(b: any, place: string, load: any): any
 			end
 			if lift then
 				Runs.grab = nil
+				load.lifted = true
+				keep(load, dt)
 				if open_again > 0 then
 					open_again -= dt
 					if open_again <= 0 then
@@ -611,7 +634,7 @@ local function load_up(b: any, place: string, load: any): any
 				end
 				if held ~= nil then
 					if on_player(held) then
-						Runs.hint = "Porte le carton à l'arrière de la camionnette et charge-le avec F."
+						Runs.hint = "Porte le carton au cul de la camionnette et F pour charger."
 						if WorldNav.dist2d(px, py, bx, by) < 2.2 then
 							Runs.grab = { x = bx, y = by, z = pz + 0.2, text = "CHARGER LE CARTON", run = function()
 								if held == nil or sliding ~= nil then
@@ -637,7 +660,7 @@ local function load_up(b: any, place: string, load: any): any
 					end
 					return false
 				end
-				Runs.hint = string.format("Soulève un carton avec F et charge-le dans la camionnette : %d / %d.", load.on, load.trips)
+				Runs.hint = string.format("Soulève un carton avec F et fous-le dans la camionnette : %d / %d.", load.on, load.trips)
 				for i, e in boxes do
 					if on_player(e) then
 						table.remove(boxes, i)
@@ -655,7 +678,7 @@ local function load_up(b: any, place: string, load: any): any
 				return false
 			end
 			if held == nil then
-				Runs.hint = string.format("Prends le chargement au point jaune et mets-le dans la camionnette : %d / %d.", load.on, load.trips)
+				Runs.hint = string.format("Le chargement est au point jaune. Tout dans la camionnette : %d / %d.", load.on, load.trips)
 				local e = boxes[#boxes]
 				if e ~= nil and WorldNav.dist2d(px, py, pile.x, pile.y) < 2 then
 					Runs.grab = { x = pile.x, y = pile.y, z = pile.z + 0.8, text = "PRENDRE " .. (load.what or "LES CARTONS"), run = function()
@@ -669,7 +692,7 @@ local function load_up(b: any, place: string, load: any): any
 					Runs.grab = nil
 				end
 			else
-				Runs.hint = "Mets ça à l'arrière de la camionnette."
+				Runs.hint = "Fous ça au cul de la camionnette."
 				if WorldNav.dist2d(px, py, bx, by) < 1.8 then
 					Runs.grab = { x = bx, y = by, z = pz + 0.2, text = "CHARGER", run = function()
 						Runs.grab = nil
@@ -697,10 +720,11 @@ local function unload(b: any, load: any): any
 	local drop = nil :: any
 	local held = nil :: string?
 	local lift, out, idle = b.box == LIFTED, nil :: { string }?, 0.0
+	local sliding = nil :: any
 	return {
-		hint = "Gare-toi, puis décharge les cartons au point jaune.",
+		hint = "Gare-toi et vide-moi ça au point jaune.",
 		enter = function()
-			say("Décharge les cartons, au point jaune.", 4)
+			say("Vide-moi ça au point jaune.", 4)
 		end,
 		tick = function(dt: number): boolean
 			local r = Runs.now
@@ -708,7 +732,7 @@ local function unload(b: any, load: any): any
 			if not ok or bending(dt) then
 				return false
 			end
-			if held == nil and #load.boxes == 0 and (out == nil or #out == 0) then
+			if held == nil and sliding == nil and #load.boxes == 0 and (out == nil or #out == 0) then
 				Runs.grab = nil
 				for _, l in if load.done ~= nil and not load.told then load.done else {} do
 					say(l, 4)
@@ -717,7 +741,7 @@ local function unload(b: any, load: any): any
 				return load.job == nil or not E.talking()
 			end
 			if not there(load.van) then
-				Runs.fail("la camionnette est perdue.")
+				Runs.fail("t'as perdu la camionnette.")
 				return false
 			end
 			if drop == nil then
@@ -732,12 +756,12 @@ local function unload(b: any, load: any): any
 			local bx, by = rear(load.van)
 			if WorldNav.dist2d(bx, by, drop.x, drop.y) > 22 then
 				Runs.grab = nil
-				Runs.hint = "Rapproche la camionnette du point jaune."
+				Runs.hint = "Plus près, la camionnette. Point jaune."
 				return false
 			end
 			if not Runs.on_foot() then
 				Runs.grab = nil
-				Runs.hint = "Descends et décharge."
+				Runs.hint = "Descends et vide-moi ça."
 				Runs.trunk(load.van, true)
 				return false
 			end
@@ -757,7 +781,7 @@ local function unload(b: any, load: any): any
 			end
 			if lift and out == nil then
 				Runs.grab = nil
-				Runs.hint = "Va à l'arrière de la camionnette."
+				Runs.hint = "Va au cul de la camionnette."
 				if WorldNav.dist2d(px, py, bx, by) < 2.4 then
 					Runs.grab = { x = bx, y = by, z = pz + 0.2, text = "SORTIR LES CARTONS", run = function()
 						Runs.grab = nil
@@ -778,9 +802,36 @@ local function unload(b: any, load: any): any
 				return false
 			elseif lift and out ~= nil then
 				Runs.grab = nil
+				if sliding ~= nil then
+					sliding.t += dt
+					if sliding.t > 0.3 then
+						local e, n = sliding.e, drop.n
+						sliding = nil
+						if there(e) then
+							pcall(call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", e, drop.x + n % 2 * 0.62, drop.y + n // 2 * 0.62, drop.z + 0.1, false, false, false, 0)
+							pcall(call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b->", e, true, true)
+							pcall(call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", e, false)
+							pcall(call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", e, true)
+						end
+						Runs.unpose(player())
+						counted()
+					end
+					return false
+				end
 				if held ~= nil then
 					if on_player(held) then
-						Runs.hint = "Porte le carton au point jaune et pose-le avec F."
+						Runs.hint = "Porte le carton au point jaune, et F pour le poser."
+						if WorldNav.dist2d(px, py, drop.x, drop.y) < 2.6 then
+							Runs.grab = { x = drop.x, y = drop.y, z = drop.z + 0.5, text = "DÉCHARGER LE CARTON", run = function()
+								if held == nil or sliding ~= nil then
+									return
+								end
+								Runs.grab = nil
+								sliding = { e = held, t = 0.0 }
+								held = nil
+								pcall(call, "PED::DETACH_CARRIABLE_ENTITY", "h,b,b->", sliding.e, true, true)
+							end }
+						end
 						return false
 					end
 					local e = held
@@ -792,7 +843,7 @@ local function unload(b: any, load: any): any
 					end
 					return false
 				end
-				Runs.hint = string.format("Soulève un carton avec F et porte-le au point jaune : encore %d.", #out)
+				Runs.hint = string.format("Soulève un carton avec F et porte-le au point jaune. Encore %d.", #out)
 				for i, e in out do
 					if on_player(e) then
 						table.remove(out, i)

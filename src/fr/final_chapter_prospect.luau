@@ -255,21 +255,34 @@ end
 local blips = WorldNav.BlipTracker.new()
 local gps_target: string? = nil
 
-local goal = { style = nil :: number?, tried = false, warped = -100.0, route = vise.storage.get("gps") ~= false, last = nil :: any }
-function goal.add(x: number, y: number, z: number, route: boolean): number?
+local goal = { style = nil :: number?, foe = nil :: number?, aim = nil :: string?, tried = false, warped = -100.0, route = vise.storage.get("gps") ~= false, last = nil :: any }
+function goal.look(foe: boolean): any
 	if not goal.tried then
 		goal.tried = true
 		local sprite, why = GameUI.map.sprite("final_chapter_goal", { image = "fc/but.png", frame = "none" })
 		if sprite ~= nil then
 			goal.style, why = GameUI.map.style("final_chapter_goal", { parent = 0x1857A152, sprite = sprite, size = 1.2 })
 		end
+		sprite = GameUI.map.sprite("final_chapter_foe", { image = "fc/ennemi.png", frame = "none" })
+		if sprite ~= nil then
+			goal.foe = GameUI.map.style("final_chapter_foe", { parent = 0x1857A152, sprite = sprite, size = 0.9 })
+		end
+		vise.log("[FC] point rouge : " .. tostring(goal.foe ~= nil))
 		vise.log("[FC] point jaune : " .. (if goal.style ~= nil then "prêt" else "refusé (" .. tostring(why) .. ")"))
 	end
+	if foe then
+		return { style = goal.foe or 0x1857A152, color = if goal.foe == nil then WorldNav.COLORS.RED else nil }
+	end
+	return { style = goal.style, color = if goal.style == nil then WorldNav.COLORS.YELLOW else nil }
+end
+
+function goal.add(x: number, y: number, z: number, route: boolean): number?
 	if route then
 		goal.last = { x = x, y = y, z = z }
 	end
+	local look = goal.look(false)
 	return blips:add_coord_blip(x, y, z, {
-		style = goal.style, color = if goal.style == nil then WorldNav.COLORS.YELLOW else nil,
+		style = look.style, color = look.color,
 		gps_slot = if route and goal.route then 3 else nil, gps_color = WorldNav.COLORS.YELLOW,
 	})
 end
@@ -770,7 +783,7 @@ end
 
 local NO_ONE = string.rep("\0", 16)
 local BLIP_FRIEND = 0xFAAB68A9
-local BLIP_FOE = 0x1857a152
+local BLIP_FOE, BLIP_AIM = 1, 2
 
 type Ally = { blip: number?, order_at: number, group: number, loyal: boolean, calm_at: number, held: boolean, sorry_at: number, relaxed: boolean, eased_at: number }
 
@@ -823,7 +836,7 @@ local function follow_blip(tracker: any, ped: string, style: number): number?
 	if not ok or type(x) ~= "number" then
 		return nil
 	end
-	local id = tracker:add_coord_blip(x, y, z, { style = style })
+	local id = tracker:add_coord_blip(x, y, z, if style == BLIP_FRIEND then { style = style } else goal.look(style == BLIP_FOE))
 	if id ~= nil and tracker == blips then
 		table.insert(followed, { ped = ped, id = id })
 	end
@@ -1106,7 +1119,7 @@ local function tick_allies(dt: number): boolean
 			if attacks then
 				now_foes[ped] = true
 				if foes[ped] == nil then
-					foes[ped] = follow_blip(foe_blips, ped, BLIP_FOE) or 0
+					foes[ped] = if ped == goal.aim then 0 else follow_blip(foe_blips, ped, BLIP_FOE) or 0
 				end
 			end
 		end
@@ -1771,15 +1784,31 @@ type MakeJob = {
 local Make = { jobs = {} :: { MakeJob } }
 
 function Make.add(owner: string, kind: string, model: string, x: number, y: number, z: number, h: number, done: (string?) -> ())
-	local hash = NpcDirector.resolve_model_hash(model)
+	local base, grade = string.match(model, "^(.-)#(%d)$")
+	local hash = NpcDirector.resolve_model_hash(base or model)
 	if hash == nil then
 		done(nil)
 		return
 	end
 	table.insert(Make.jobs, {
-		kind = kind, model = hash, x = x, y = y, z = z, h = h, done = done,
+		grade = tonumber(grade), tries = 0, kind = kind, model = hash, x = x, y = y, z = z, h = h, done = done,
 		phase = "start", waited = 0, req = 0, cancel = false, owner = owner,
 	})
+end
+
+function Make.look(grade: number): number?
+	local v = Colors.ship[RANKS[grade].name]
+	return if v ~= nil then v.outfit else nil
+end
+
+function Make.chief(who: string): string
+	local g = Colors.level()
+	if who == "president" then
+		return MODEL_LEADER .. (if g == 5 then "#4" else "#5")
+	elseif who == "vice" then
+		return if g == 4 then MODEL_GUARD else MODEL_LEADER .. "#4"
+	end
+	return MODEL_GUARD .. (if g == 3 then "#2" else "#3")
 end
 
 function Make.cancel(owner: string)
@@ -1889,6 +1918,17 @@ function Make.tick(dt: number)
 	end
 	if not finished then
 		return
+	end
+	if entity ~= nil and not j.cancel and j.grade ~= nil and j.tries < 10 then
+		local want = Make.look(j.grade)
+		local ok, has = pcall(call, "PED::_GET_EQUIPPED_OUTFIT_FOR_PED", "h->u32", entity)
+		if want ~= nil and ok and has ~= 0 and has ~= want then
+			Make.delete(entity)
+			j.tries += 1
+			j.phase, j.waited, j.req = "load", 0, 0
+			return
+		end
+		vise.log(string.format("[FC] chef demandé : grade %d, tenue %s, essai %d", j.grade, tostring(has), j.tries + 1))
 	end
 	table.remove(Make.jobs, 1)
 	pcall(call, "STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", j.model)
@@ -2409,6 +2449,7 @@ Runs.GANGS = {
 	m7 = { "g_m_m_m7mara_grd_00", "g_m_m_m7mara_00", "g_m_m_m7mara_01", "g_m_m_m7mara_ldr_00" },
 	guardia = { "g_m_m_guardia_grd_00", "g_m_m_guardia_00", "g_m_m_guardia_ldr_00" },
 	san4san = { "g_m_m_san4san_grd_00", "g_m_m_san4san_00", "g_m_m_san4san_ldr_00" },
+	koltan = { "g_m_m_koltandassoc_grd_00", "g_m_m_koltandassoc_00", "g_m_m_koltandassoc_00", "g_m_m_koltandassoc_ldr_00" },
 	kingfishers = { "g_m_m_kingfishers_grd_00", "g_m_m_kingfishers_00", "g_m_m_kingfishers_grd_00", "g_m_m_kingfishers_ldr_00" },
 }
 function Runs.crew(): (number) -> string
@@ -2536,7 +2577,7 @@ function Runs.win()
 	go("idle")
 	local before = rank_name(rep)
 	local paid = r.pay == 0 or Money.give(r.pay)
-	rep += r.rep
+	rep += r.rep * 0.5
 	if r.story then
 		Chat.happened("won")
 		Runs.done += 1
@@ -2549,8 +2590,8 @@ function Runs.win()
 	if r.pay > 0 or r.rep > 0 then
 	say(
 		if paid
-			then string.format("Mission réussie : +%d $. Réputation : %d.", r.pay, rep)
-			else string.format("Mission réussie. Réputation : %d. (Paiement refusé par le jeu.)", rep),
+			then string.format("Mission réussie : +%d $. Réputation : %g.", r.pay, rep)
+			else string.format("Mission réussie. Réputation : %g. (Paiement refusé par le jeu.)", rep),
 		5
 	)	end
 
@@ -2625,7 +2666,7 @@ function Runs.talk(lines_: { string }): Stage
 end
 
 function Runs.fight(count: number, armed: number, text: string, goal_text: string?): Stage
-	local task = goal_text or "Mets-les tous au tapis : assommés ou morts, peu importe."
+	local task = goal_text or "Plus un debout. Morts ou dans les pommes, c'est pareil."
 	local spawned, order_wait = 0, 0.0
 	local home_x, home_y = 0, 0
 	local mine: { string } = {}
@@ -3092,6 +3133,7 @@ Runs.NAMES = {
 	alcool = "LES BOUTEILLES",
 	telephone = "LE TÉLÉPHONE",
 	soins = "LA TROUSSE DE SOINS",
+	collier = "LE COLLIER",
 } :: { [string]: string }
 
 function Runs.said(kind: string): string
@@ -3208,6 +3250,7 @@ end
 function Runs.handover(take: boolean, place: string, kind: string, model: string?, text: string, prompt: string, words: { string }, at: { x: number, y: number, z: number }?): Stage
 	local bare = kind == "rien"
 	local sack = Runs.WORN[kind] == true
+	local deep = false
 	local placed, pressed, done = false, false, false
 	local ped, bag, spare = nil :: string?, nil :: string?, 2
 	local function pack()
@@ -3247,7 +3290,11 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 				if at ~= nil then
 					x, y, z = at.x, at.y, at.z
 				elseif b ~= nil and take and model == nil and WorldNav.dist2d(b.x, b.y, SPOTS[place].x, SPOTS[place].y) < 110 then
-					x, y, z = b.x + 0.55, b.y + 0.35, b.z
+					if (b :: any).inside then
+						x, y, z, deep = b.x, b.y, b.z, true
+					else
+						x, y, z = b.x + 0.55, b.y + 0.35, b.z
+					end
 					Runs.body = nil
 				else
 					x, y, z = Runs.meet_spot(place)
@@ -3282,7 +3329,11 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 							if Runs.now == r then
 								table.insert(r.cast, o)
 							end
-							pcall(call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", o, false)
+							if deep then
+								pcall(call, "ENTITY::SET_ENTITY_COLLISION", "h,b,b->", o, false, false)
+							else
+								pcall(call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", o, false)
+							end
 							pcall(call, "ENTITY::FREEZE_ENTITY_POSITION", "h,b->", o, true)
 							if sack and ped ~= nil then
 								Runs.Hand.take(o, ped, "R")
@@ -3309,12 +3360,12 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 				return done and not talking()
 			end
 			local d = WorldNav.dist2d(px, py, hx, hy)
-			Runs.hint = if bare then "Va parler au gars au point jaune : F."
-				elseif take and model ~= nil then "Va voir le gars au point jaune. F pour prendre " .. Runs.said(kind) .. "."
-				elseif take then "Va au point jaune. F pour prendre " .. Runs.said(kind) .. "."
-				else "Va voir le gars au point jaune. F pour lui donner " .. Runs.said(kind) .. "."
+			Runs.hint = if bare then "Le gars est au point jaune. Va lui causer : F."
+				elseif take and model ~= nil then "Le gars t'attend au point jaune. F pour prendre " .. Runs.said(kind) .. "."
+				elseif take then "C'est au point jaune. F pour prendre " .. Runs.said(kind) .. "."
+				else "Le gars t'attend au point jaune. F pour lui filer " .. Runs.said(kind) .. "."
 			if d < 12 and not Runs.on_foot() then
-				Runs.hint = "Descends de ton véhicule. " .. Runs.hint
+				Runs.hint = "Lève ton cul de la selle. " .. Runs.hint
 			end
 			faced += dt
 			if ped ~= nil and d < 12 and d < 5 and faced > 3 then
@@ -3330,12 +3381,12 @@ function Runs.handover(take: boolean, place: string, kind: string, model: string
 					blips:cleanup()
 					return false
 				end
-				Runs.fail("ton contact est mort.")
+				Runs.fail("ton contact s'est fait buter.")
 				return false
 			end
 			r.waiting = d < 8
 			if sack and d < 8 and Runs.bag() == "ground" then
-				Runs.hint = "Ton sac est par terre. Reprends-le d'abord."
+				Runs.hint = "T'as laissé le sac par terre, andouille. Ramasse-le."
 				Runs.grab = nil
 				return false
 			end
@@ -3593,7 +3644,7 @@ function Runs.countdown(seconds: number): Stage
 			local r = Runs.now :: Run
 			r.left = seconds
 			r.warned = false
-			say(string.format("Tu as %d minutes. Fonce.", math.floor(seconds / 60 + 0.5)), 4)
+			say(string.format("T'as %d minutes. Mets du gaz.", math.floor(seconds / 60 + 0.5)), 4)
 		end,
 		tick = function(_dt: number): boolean
 			return true
@@ -3734,12 +3785,12 @@ function Runs.act(place: string, n: number, anim: string, secs: number, prompt: 
 				else
 					local nx = spots[at]
 					goal.add(nx.x, nx.y, nx.z, false)
-					say_now(if opt.find then "Rien ici. Cherche plus loin." else string.format("%d sur %d.", at - 1, n), 2.5)
+					say_now(if opt.find then "Que dalle ici. Cherche ailleurs." else string.format("%d sur %d.", at - 1, n), 2.5)
 				end
 				return false
 			end
 			local d = WorldNav.dist2d(px, py, s.x, s.y)
-			Runs.hint = text .. (if d < 12 and not Runs.on_foot() then " Descends d'abord de ton véhicule." else " Va au point jaune, puis F.")
+			Runs.hint = text .. (if d < 12 and not Runs.on_foot() then " Et lève ton cul de la selle." else " Point jaune, et F.")
 				.. (if n > 1 and not opt.find then string.format(" (%d sur %d)", at, n) else "")
 			r.waiting = d < 6
 			if d < (if opt.car ~= nil then 2.6 else 2.2) and Runs.on_foot() and clock > fight_until then
@@ -3766,11 +3817,16 @@ function Runs.act(place: string, n: number, anim: string, secs: number, prompt: 
 	}
 end
 
+function Runs.aim(p: string)
+	goal.aim = p
+	follow_blip(blips, p, BLIP_AIM)
+end
+
 function Runs.kill(place: string, guards: number, flee: boolean, text: string, words: { string }): Stage
 	local target = nil :: string?
 	local placed, failed, alert, said_it = false, false, false, false
 	local gang: { string } = {}
-	local wait = 0.0
+	local wait, far = 0.0, 0.0
 	return {
 		hint = text,
 		enter = function()
@@ -3811,7 +3867,7 @@ function Runs.kill(place: string, guards: number, flee: boolean, text: string, w
 						table.insert(r.foes, p)
 						if i == 0 then
 							gps_off()
-							follow_blip(blips, p, BLIP_FOE)
+							Runs.aim(p)
 						else
 							table.insert(gang, p)
 							pcall(call, "VISE::_GIVE_ITEM_TO_PED", "h,u32,i32->i32", p, GUNS[i % #GUNS + 1], 1)
@@ -3839,15 +3895,15 @@ function Runs.kill(place: string, guards: number, flee: boolean, text: string, w
 				return not talking()
 			end
 			local d = dist_to(t, px, py)
-			Runs.hint = if not alert then "Ta cible est au point rose. Approche-toi et élimine-la."
-				elseif flee then "Il s'enfuit ! Rattrape-le et tue-le, ou assomme-le."
-				else "Élimine la cible au point rose. Assommée, ça compte aussi."
+			Runs.hint = if not alert then "Ta cible, c'est le point jaune. Va le voir, et qu'il se relève pas."
+				elseif flee then string.format("Il se tire ! Point jaune, à %d m. Chope-le et finis-le !", math.floor(d))
+				else "Ta cible, c'est le point jaune. Les rouges, c'est ses gardes."
 			if not alert then
 				if d > 9 and not hit_by_player(t) then
 					return false
 				end
 				alert = true
-				say_now(if flee then "Il t'a vu, il s'enfuit ! Ne le laisse pas filer." else "Il t'a vu !", 3)
+				say_now(if flee then "Il t'a vu, il se tire ! Le lâche pas !" else "Il t'a vu !", 3)
 				fight_until = clock + 20
 				leave_home()
 				if flee then
@@ -3870,7 +3926,8 @@ function Runs.kill(place: string, guards: number, flee: boolean, text: string, w
 					end
 				end
 			end
-			if d > 260 then
+			far = if d > 300 then far + dt else 0
+			if far > 20 or d > 900 then
 				Runs.fail("il t'a semé.")
 			end
 			return false
@@ -3949,7 +4006,7 @@ function Runs.shake(place: string, mood: number, prompt: string, opening: string
 				pickup = Runs.handover(true, place, what, nil, "Ramasse ce qu'il a lâché.", Runs.label("PRENDRE ", what), {},
 					{ x = (if ok_c then x else px) - math.sin(a) * 0.9, y = (if ok_c then y else py) + math.cos(a) * 0.9, z = (if ok_c then z else 0) - 1 })
 			end
-			Runs.hint = if not started then "Approche-toi du gars au point jaune, à pied. F pour lui mettre la pression."
+			Runs.hint = if not started then "Il est au point jaune. Vas-y à pied et colle-lui la trouille : F."
 				elseif mood == 2 then "Rattrape-le et reste collé à lui 2 secondes, ou frappe-le, pour qu'il lâche " .. Runs.said(what) .. "."
 				else "Assomme-le à coups de poing pour qu'il lâche " .. Runs.said(what) .. "."
 			local knocked = Runs.beaten(p)
@@ -3968,13 +4025,13 @@ function Runs.shake(place: string, mood: number, prompt: string, opening: string
 						if mood == 1 then
 							give_up()
 						elseif mood == 2 then
-							say("Il s'enfuit ! Rattrape-le et reste collé à lui, ou frappe-le.", 4)
+							say("Il détale ! Colle-lui au cul, ou colle-lui une droite.", 4)
 							blips:cleanup()
-							follow_blip(blips, p, BLIP_FOE)
+							Runs.aim(p)
 							Runs.unpose(p)
 							NpcDirector.set_flee_from_player(p)
 						else
-							say("Il veut se battre. Frappe-le, mais ne le tue pas.", 4)
+							say("Il veut jouer les durs. Cogne, mais le tue pas.", 4)
 							fight_until = clock + 20
 							leave_home()
 							Runs.hostile(p)
@@ -4066,10 +4123,10 @@ function Runs.car(place: string, model: string, guards: number, text: string): S
 				return false
 			end
 			local mine = vehicle_of(player())
-			Runs.hint = if #gang > 0 then "Vole le véhicule au point jaune : monte dedans. Occupe-toi des gardes, ou file." else "Vole le véhicule au point jaune : monte dedans."
+			Runs.hint = if #gang > 0 then "Elle est au point jaune. Étale les gardes ou roule-leur dessus, mais monte dedans." else "Elle est au point jaune et elle est à toi. Monte dedans."
 			if not alert and #gang > 0 and (dist_to(v, px, py) < 11 or mine == v) then
 				alert = true
-				say_now("Les gardes t'ont vu ! Bats-toi, ou monte dedans et file.", 4)
+				say_now("Les gardes t'ont vu ! Cogne, ou monte dedans et écrase.", 4)
 				fight_until = clock + 25
 				leave_home()
 				for _, p in gang do
@@ -4103,20 +4160,20 @@ function Runs.bring(place: string, text: string, words: { string }): Stage
 			end
 			local ok_d, works = pcall(call, "VEHICLE::IS_VEHICLE_DRIVEABLE", "h,b,b->b", v, false, false)
 			if ok_d and works == false then
-				Runs.fail("le véhicule est foutu.")
+				Runs.fail("t'as foutu la caisse en l'air.")
 				return false
 			end
 			if dist_to(v, px, py) > 180 then
-				Runs.fail("tu as abandonné le véhicule.")
+				Runs.fail("t'as planté la caisse en pleine route.")
 				return false
 			end
 			local s = SPOTS[place]
 			if dist_to(v, s.x, s.y) < 28 then
 				if vehicle_of(player()) == v then
-					Runs.hint = "Arrête-toi ici et descends du véhicule."
+					Runs.hint = "Coupe le moteur ici et descends."
 					if not there then
 						there = true
-						say_now("C'est bon, gare-le. Descends.", 4)
+						say_now("Là, c'est bien. Descends.", 4)
 					end
 				else
 					r.car = nil
@@ -4172,7 +4229,7 @@ function Runs.tag(place: string, n: number, text: string): Stage
 					vise.log("[FC] murs à taguer : " .. #walls)
 					gps_off()
 					if #walls == 0 then
-						say_now("Pas un seul mur ici. Laisse tomber, on fera sans.", 4)
+						say_now("Pas un mur potable ici. Laisse tomber.", 4)
 					else
 						goal.add(walls[1].x + walls[1].nx, walls[1].y + walls[1].ny, walls[1].z - 1, true)
 					end
@@ -4183,7 +4240,7 @@ function Runs.tag(place: string, n: number, text: string): Stage
 			if w == nil then
 				return not talking()
 			end
-			Runs.hint = string.format("Va au mur, au point jaune, puis F pour taguer. (%d sur %d)", at, #walls)
+			Runs.hint = string.format("Le mur est au point jaune. F, et signe en gros. (%d sur %d)", at, #walls)
 			if left ~= nil then
 				left -= dt
 				Runs.bar = { part = 1 - math.max(0, left) / 6, text = "TAGUER LE MUR" }
@@ -4570,7 +4627,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 				end
 				if van == nil or #theirs == 0 or #ours == 0 then
 					vise.log("[FC] transaction : il manque du monde, on passe")
-					say_now("Ils ne sont pas venus. On rentre.", 4)
+					say_now("Ils se sont dégonflés. On rentre.", 4)
 					return true
 				end
 				vise.log(string.format("[FC] transaction en place : %d frères, %d en face", #ours, #theirs))
@@ -4606,7 +4663,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 				end
 				Runs.hint = bad_goal .. (if up > 1 then string.format(" Encore %d debout.", up) elseif up == 1 then " Encore un debout." else "")
 				if d > 220 then
-					Runs.fail("tu as laissé tes frères se faire tirer dessus.")
+					Runs.fail("tu t'es barré pendant que tes frères se faisaient tirer dessus.")
 					return false
 				end
 				if up > 0 then
@@ -4626,7 +4683,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 
 			if phase == "leave" then
 				wait += dt
-				Runs.hint = "C'est fini. Laisse le van partir devant."
+				Runs.hint = "C'est plié. Laisse le van ouvrir la route."
 				local driver, mate = nil :: string?, nil :: string?
 				for _, p in ours do
 					if not Runs.beaten(p) then
@@ -4653,7 +4710,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 				if driver == nil then
 					Runs.trunk(v, false)
 					r.car = v
-					say("Tes frères sont au sol. Ramène le van toi-même !", 4)
+					say("Tes frères sont à terre. Prends le volant, bordel !", 4)
 					table.insert(r.stages, r.at + 1, Runs.bring("qg", "Monte dans le van et ramène-le au Thirsty Wolf.", { "Biker : T'as ramené la marchandise. Les frères seraient fiers." }))
 					return true
 				end
@@ -4693,7 +4750,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 			end
 
 			if phase == "post" then
-				Runs.hint = if Runs.on_foot() then "Tiens-toi au point jaune, à côté du van, et couvre tes frères." else "Descends de ta moto et va au point jaune, à côté du van."
+				Runs.hint = if Runs.on_foot() then "Plante-toi au point jaune, à côté du van. Tes frères comptent sur ton flingue." else "Pose la bécane et va au point jaune, à côté du van."
 				if d < 2.8 and Runs.on_foot() then
 					phase = "deal"
 					for _, l in opening do
@@ -4705,7 +4762,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 
 			if d > 6 then
 				away += dt
-				Runs.hint = "Reviens à ta place, au point jaune ! Ils deviennent nerveux."
+				Runs.hint = "Où tu vas ? Point jaune, tout de suite ! Ils s'énervent."
 				if away - dt < 2 and away >= 2 then
 					say_now("Rival : Il va où, ton gars ? Qu'il bouge pas !", 3)
 				elseif away > 12 then
@@ -4714,7 +4771,7 @@ function Runs.deal(place: string, buying: boolean, kind: string, count: number, 
 				end
 			else
 				away = math.max(0, away - dt)
-				Runs.hint = string.format("Reste à ta place et surveille l'échange. %d sac%s sur %d.", loaded, if loaded > 1 then "s" else "", count + 1)
+				Runs.hint = string.format("Bouge plus et regarde leurs mains. %d sac%s sur %d.", loaded, if loaded > 1 then "s" else "", count + 1)
 			end
 			local t = trips[trip]
 			if t == nil then
@@ -4842,7 +4899,7 @@ function Runs.assemble(m: any, seed: number): Run
 	for i, s in m.steps do
 		local who = PEOPLE[pick(seed, 10 + i, #PEOPLE)]
 		local models: { [string]: string } = {
-			frere = MODEL_MEMBER_M, sergent = MODEL_GUARD, president = MODEL_LEADER, barmaid = MODEL_MEMBER_F, civil = who, rival = RIVALS[pick(seed, 9, #RIVALS)],
+			frere = MODEL_MEMBER_M, sergent = Make.chief("sergent"), president = Make.chief("president"), vice = Make.chief("vice"), barmaid = MODEL_MEMBER_F, civil = who, rival = RIVALS[pick(seed, 9, #RIVALS)],
 			m7 = "g_m_m_m7mara_ldr_00", guardia = "g_m_m_guardia_ldr_00", san4san = "g_m_m_san4san_ldr_00", kingfisher = "g_m_m_kingfishers_ldr_00", flic = "cs_dirtycop_02",
 		}
 		local k = s[1]
@@ -4886,7 +4943,7 @@ function Runs.assemble(m: any, seed: number): Run
 		vise.log(string.format("[FC] mission loin d'Ambrosia : %s, %.1f km", m.title, far / 1000))
 	end
 	return {
-		id = m.id, seed = seed, title = m.title, brief = words(m.brief), pay = math.floor((m.pay + far * 0.12) * (1 + math.min(rep, 300) * 0.0027) / 10) * 10, rep = m.rep, stages = st, at = 1,
+		id = m.id, seed = seed, title = m.title, brief = words(m.brief), pay = math.floor((m.pay + far * 0.02) * (1 + math.min(rep, 300) * 0.001) / 10) * 10, rep = m.rep, stages = st, at = 1,
 		entered = false, key = false, foes = {}, cast = {}, left = nil, warned = false, won = nil, story = true, crew = m.crew, pic = Runs.picture(m, seed),
 	}
 end
@@ -4948,52 +5005,6 @@ function Runs.wrap(text: string, most: number): { string }
 end
 
 Talk.hud(function()
-	local r = Runs.now
-	if r == nil or not r.story then
-		return
-	end
-	local ui = vise.ui
-	local w, h = ui.viewport_size()
-	local age = clock - Runs.since
-	local s = h * 0.02
-	if age < 13 and r.brief ~= nil then
-		local a = math.min(1, age * 2, (13 - age) * 1.5)
-		local story, order = string.match(r.brief, "^(.-) § (.*)$")
-		local lines = Runs.wrap(story or r.brief, 58)
-		local plain = #lines
-		for _, l in Runs.wrap(order or "", 54) do
-			table.insert(lines, l)
-		end
-		local wide, tall = h * 0.78, s * (5.4 + #lines * 1.5)
-		local x, y = (w - wide) / 2, h * 0.13
-		if r.pic ~= nil then
-			local up = wide * 400 / 1040
-			ui.draw_rect(x, y, wide, up, 0.03, 0.03, 0.04, a, h * 0.008)
-			ui.draw_image("fc/m_" .. r.pic .. ".jpg", x, y, wide, up, 1, 1, 1, a)
-			y += up
-		end
-		ui.draw_rect(x, y, wide, tall, 0.03, 0.03, 0.04, 0.82 * a, h * 0.008)
-		ui.draw_rect(x, y, h * 0.005, tall, 0.95, 0.72, 0.13, a)
-		ui.draw_image("fc/club.png", x + s, y + s * 0.8, s * 3.4, s * 3.4, 1, 1, 1, a)
-		ui.draw_text_px(x + s * 5.2, y + s * 0.8, string.upper(r.kind_text or "MISSION"), s * 0.8, 0.95, 0.72, 0.13, a, 2, 0)
-		ui.draw_text_px(x + s * 5.2, y + s * 1.9, r.title, s * 1.7, 1, 1, 1, a, 2, 0)
-		for i, l in lines do
-			ui.draw_text_px(x + s * 1.2, y + s * (3.4 + i * 1.5), l, s, 1, if i > plain then 1 else 0.86, if i > plain then 1 else 0.72, a, if i > plain then 2 else 1, 0)
-		end
-		ui.draw_text_px(x + wide - s, y + s * 0.8, r.pay .. " $", s * 1.1, 0.5, 0.86, 0.45, a, 2, 2)
-	elseif Runs.hint ~= nil then
-		local lines = Runs.wrap(Runs.hint, 44)
-		local x, y = w * 0.018, h * 0.2
-		ui.draw_rect(x, y, h * 0.42, s * (2 + #lines * 1.35), 0.03, 0.03, 0.04, 0.55, h * 0.005)
-		ui.draw_rect(x, y, h * 0.004, s * (2 + #lines * 1.35), 0.95, 0.72, 0.13, 0.9)
-		ui.draw_text_px(x + s * 0.7, y + s * 0.4, r.title .. (if r.left ~= nil then string.format("   %d:%02d", r.left // 60, r.left % 60) else ""), s * 0.82, 0.95, 0.72, 0.13, 1, 2, 0)
-		for i, l in lines do
-			ui.draw_text_px(x + s * 0.7, y + s * (0.25 + i * 1.35), l, s * 0.86, 0.95, 0.94, 0.9, 1, 1, 0)
-		end
-	end
-end)
-
-Talk.hud(function()
 	local b = Runs.bar
 	if b ~= nil then
 		local ui = vise.ui
@@ -5042,7 +5053,7 @@ function Runs.tick(dt: number)
 		r.left -= dt
 		if r.left < 30 and not r.warned then
 			r.warned = true
-			say_now("Plus que 30 secondes !", 3)
+			say_now("Trente secondes, bordel !", 3)
 		elseif r.left <= 0 then
 			Runs.fail("trop tard.")
 			return
@@ -5058,7 +5069,7 @@ function Runs.tick(dt: number)
 		r.entered = true
 		r.key = false
 		r.waiting = false
-		Runs.grab = nil
+		Runs.grab, goal.aim = nil, nil
 		Runs.hint = s.hint or Runs.hint
 		if s.enter ~= nil then
 			s.enter()
@@ -5621,7 +5632,7 @@ function Crew.begin_meet(o: Offer)
 	local brother, bike = o.brother, o.bike
 	local st: { Stage } = {}
 	local r: Run = {
-		title = "Rencontre", pay = 150, rep = 1, stages = st, at = 1, entered = false, key = false,
+		title = "Rencontre", pay = 40, rep = 1, stages = st, at = 1, entered = false, key = false,
 		foes = o.rivals, cast = {}, left = nil, warned = false, won = nil, story = false,
 	}
 	Crew.meeting = { run = r, kind = o.kind, x = o.x, y = o.y, z = o.z }
@@ -5644,10 +5655,10 @@ function Crew.begin_meet(o: Offer)
 			end
 		end
 	elseif o.kind == "embrouille" then
-		r.pay = 300
+		r.pay = 90
 		table.insert(st, {
 			enter = function()
-				say_now("Tombe-leur dessus !", 3)
+				say_now("Rentre-leur dedans !", 3)
 				fight_until = clock + 20
 				for i, foe in o.rivals do
 					NpcDirector.set_combat_target(foe, if i % 2 == 0 or brother == nil then player() else brother)
@@ -5667,7 +5678,7 @@ function Crew.begin_meet(o: Offer)
 				end
 				local _, px, py = WorldNav.player_coords()
 				if WorldNav.dist2d(px, py, o.x, o.y) > 200 then
-					Runs.fail("tu as abandonné un frère.")
+					Runs.fail("t'as lâché un frère.")
 					return false
 				end
 				return up == 0
@@ -5682,7 +5693,7 @@ function Crew.begin_meet(o: Offer)
 			end,
 		})
 	else
-		r.pay = 400
+		r.pay = 110
 		local goal = TOWN[pick(math.floor(clock) + Runs.done, 7, #TOWN)]
 		table.insert(st, Runs.talk({ "Biker : J'ai un paquet à déposer. À deux, c'est plus sûr.", "Toi : Monte, je te suis. Enfin, l'inverse." }))
 		table.insert(st, {
@@ -7821,6 +7832,15 @@ function Ui.loud(name: string): string
 	return string.upper((string.gsub(name, "é", "É")))
 end
 
+function Ui.give_up()
+	Ui.list({
+		{ text = "Non, je continue", run = function() end, note = "Tu reprends là où tu en es." },
+		{ text = "Oui, j'abandonne", run = function()
+			stop_current("Objectif abandonné.")
+		end, note = "Pas de paie, pas de réputation." },
+	}, "ABANDONNER LA MISSION ?", Ui.quick, true, clock < fight_until)
+end
+
 function Ui.quick()
 	if rank == "none" then
 		Ui.list({
@@ -7838,7 +7858,7 @@ function Ui.quick()
 	if clock < fight_until then
 		local wait = math.ceil(Help.ready_at - clock)
 		if Help.phase == "none" then
-			add("APPELER LE GANG À L'AIDE", Help.call, "Dix frères armés débarquent à moto. Appuie encore sur Fin pour les appeler.", if wait > 0 then wait .. " s" else nil)
+			add("APPELER LE GANG À L'AIDE", Help.call, "Dix frères armés débarquent à moto. Entrée pour les appeler.", if wait > 0 then wait .. " s" else nil)
 		else
 			add("Les renforts sont là", function() end, "Tiens bon, ils se battent avec toi.")
 			add("Renvoyer les renforts", function()
@@ -7846,9 +7866,7 @@ function Ui.quick()
 			end, "Ils rentrent au QG.")
 		end
 		if step == "job" then
-			add("Abandonner la mission", function()
-				stop_current("Objectif abandonné.")
-			end)
+			add("Abandonner la mission", Ui.give_up)
 		end
 		Ui.list(rows, "EN PLEIN COMBAT", function() end, false, true)
 		return
@@ -7859,9 +7877,7 @@ function Ui.quick()
 	end
 	if step == "job" then
 		local r = Runs.now
-		add("Abandonner la mission", function()
-			stop_current("Objectif abandonné.")
-		end, if r ~= nil then "En cours : " .. r.title .. "." else nil)
+		add("Abandonner la mission", Ui.give_up, if r ~= nil then "En cours : " .. r.title .. "." else nil)
 	else
 		add("Mission suivante", Runs.next_story, "Une mission au hasard selon ton grade, n'importe où sur la carte.")
 	end
@@ -8328,9 +8344,9 @@ local Chapel = {
 	Z = 21.19, spot = { x = -3023.2, y = 3967.2 }, top = { x = -3023.15, y = 3965.0, z = 21.97 },
 }
 Chapel.SEATS = {
-	{ x = -3023.27, y = 3960.34, h = 0, model = MODEL_LEADER, pose = 0x3E5C6B0D, name = "Président" },
-	{ x = -3024.18, y = 3961.26, h = 4.712, model = MODEL_GUARD, pose = 0xCA681FE7, name = "Sergent d'armes" },
-	{ x = -3022.22, y = 3961.30, h = 1.571, model = MODEL_GUARD, pose = 0x1D47D2B5, name = "Vice-président" },
+	{ x = -3023.27, y = 3960.34, h = 0, model = MODEL_LEADER, grade = "president", pose = 0x3E5C6B0D, name = "Président" },
+	{ x = -3024.18, y = 3961.26, h = 4.712, model = MODEL_GUARD, grade = "sergent", pose = 0xCA681FE7, name = "Sergent d'armes" },
+	{ x = -3022.22, y = 3961.30, h = 1.571, model = MODEL_LEADER, grade = "vice", pose = 0x1D47D2B5, name = "Vice-président" },
 	{ x = -3024.08, y = 3962.27, h = 4.712, model = MODEL_MEMBER_M, pose = 0x1D47D2B5, name = "Biker" },
 	{ x = -3022.35, y = 3963.54, h = 1.571, model = MODEL_MEMBER_F, pose = 0xCA681FE7, name = "Biker" },
 	{ x = -3023.96, y = 3963.57, h = 4.712, model = MODEL_MEMBER_M, pose = 0xE7B42FE6, name = "Biker" },
@@ -8580,11 +8596,7 @@ Bar.party.SEATS = {
 	{ x = -3023.60, y = 3966.60, h = 3.2, model = MODEL_GUARD, pose = 0x739EC644, name = "Biker", up = true },
 } :: { any }
 Bar.party.BEERS = { "prop_am_beer_dreich_bottle_01a_open", "prop_am_beer_barracho_bottle_01a_open", "prop_am_beer_benedict_bottle_01a_open", "prop_am_beer_blarneys_bottle_01a_open", "prop_am_drink_whiskey_01a" }
-Bar.party.JOKES = {
-	"Biker : À la tienne, frère ! Et cul sec !", "Bikeuse : Le premier qui tombe paie la prochaine !", "Biker : Tu te rappelles la gueule du shérif ? Ha ha ha !",
-	"Biker : FINAL CHAPTER ! FINAL CHAPTER !", "Bikeuse : Il a démarré ma moto en marche arrière, je vous jure ! Ha ha !", "Biker : Encore une bière, et je chante.",
-	"Biker : Non ! Pas lui ! La dernière fois, les chiens ont hurlé.", "Biker : À ceux qui roulent plus avec nous.", "Bikeuse : Santé, bande de dégénérés !",
-}
+Bar.party.JOKES = {}
 for _, name in { "LAUGH", "GENERIC_LAUGH", "CHEERS", "CHEER", "GENERIC_CHEER", "TOAST", "GENERIC_TOAST", "DRUNK", "GENERIC_HOWS_IT_GOING", "CHAT_STATE", "PED_CHAT", "GENERIC_WHOOP" } do
 	local hash = vise.joaat(name) :: any
 	if type(hash) == "number" then
@@ -8650,7 +8662,7 @@ Bar.party.start = function()
 	local home_table = Bar.place == "depot" or spot == nil
 	for i, s in if home_table then p.SEATS else p.around() do
 		p.pending += 1
-		Make.add("party", "ped", s.model, s.x, s.y, if home_table then Chapel.Z + 1 else spot.z, s.h, function(e: string?)
+		Make.add("party", "ped", if s.grade ~= nil then Make.chief(s.grade) else s.model, s.x, s.y, if home_table then Chapel.Z + 1 else spot.z, s.h, function(e: string?)
 			p.pending -= 1
 			if e == nil then
 				return
@@ -8799,7 +8811,7 @@ function Chapel.tick(dt: number)
 			end)
 			for i, s in Chapel.SEATS do
 				Chapel.pending += 1
-				Make.add("chapel", "ped", s.model, s.x, s.y, Chapel.Z + 1, s.h, function(p: string?)
+				Make.add("chapel", "ped", if s.grade ~= nil then Make.chief(s.grade) else s.model, s.x, s.y, Chapel.Z + 1, s.h, function(p: string?)
 					Chapel.pending -= 1
 					if p == nil then
 						return
@@ -8980,6 +8992,7 @@ do
 	shared.mark = function(ped: string)
 		follow_blip(blips, ped, BLIP_FOE)
 	end
+	Runs.Escort, Runs.Crew = Escort, Crew
 	require("fc_jobs")(shared)
 	Gang.shop = require("fc_shop")(shared)
 	Gang.shop.ui = { list = Ui.list }
@@ -8989,6 +9002,10 @@ do
 		end
 	end }
 	Chat = require("fc_talk")(shared)
+	shared.Chat = Chat
+	for _, l in Chat.lines.party do
+		table.insert(Bar.party.JOKES, (string.gsub(l[1], "^@", "Biker")))
+	end
 	shared.NO_ONE, shared.MODELS = NO_ONE, { guard = MODEL_GUARD, member = MODEL_MEMBER_M }
 	shared.noise = function(file: string, volume: number)
 		Talk.noise(file, volume)
@@ -9004,7 +9021,7 @@ do
 	end
 	shared.reward = function(amount: number, points: number)
 		Money.give(amount)
-		rep += points
+		rep += points * 0.5
 		save()
 	end
 	shared.shoot = function(ped: string, foe: string)
@@ -9220,11 +9237,7 @@ local last_error = ""
 local function tick(dt: number)
 	if vise.input.just_pressed("END") then
 		if ListMenu.is_open() then
-			local r = if Ui.fight then Ui.rows[ListMenu.row()] else nil
 			ListMenu.close()
-			if r ~= nil then
-				r.run()
-			end
 		elseif Gang.raid.key() then
 			Ui.pause = 0.6
 		elseif step == "idle" or step == "job" then
@@ -9263,6 +9276,7 @@ local function tick(dt: number)
 	Deals.tick(dt)
 	Gang.shop.tick(dt)
 	Gang.raid.tick(dt)
+	Chat.live(dt)
 	Runs.fill(dt)
 	Ui.save.tick(dt)
 	Ui.tick(dt)
@@ -9376,4 +9390,4 @@ vise.on_unload(function(reason: string)
 	end
 end)
 
-vise.log("[FC] Blood & Chrome v1.1.0-beta.1 charge")
+vise.log("[FC] Blood & Chrome v1.1.0-beta.2 charge")

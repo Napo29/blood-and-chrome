@@ -213,7 +213,7 @@ vise.ui.on_hud(function()
         ui.draw_rect(tx, y + 8.6 * u, bar, 0.9 * u, 0.2, 0.18, 0.15, a, 0.45 * u)
         ui.draw_rect(tx, y + 8.6 * u, math.max(0.9 * u, bar * part), 0.9 * u, GOLD[1], GOLD[2], GOLD[3], a, 0.45 * u)
         ui.draw_text_px(tx, y + 10 * u,
-            if head.to ~= nil then string.format("Réputation %d / %d  -  prochain grade : %s", head.rep, head.to, head.next) else string.format("Réputation %d  -  tu diriges le club", head.rep),
+            if head.to ~= nil then string.format("Réputation %g / %d  -  prochain grade : %s", head.rep, head.to, head.next) else string.format("Réputation %d  -  tu diriges le club", head.rep),
             1.5 * u, 0.82, 0.79, 0.72, a, 1, 0)
         ui.draw_rect(x, y + top_h, wide, 0.3 * u, GOLD[1], GOLD[2], GOLD[3], a)
     end
@@ -251,7 +251,7 @@ vise.ui.on_hud(function()
             end
         end
     end
-    ui.draw_text_px(x + 2.2 * u, y + tall - 2.4 * u, if info.fight then "Fin ou Entrée : valider     Flèches : choisir     Retour arrière : fermer" else "Flèches : choisir     Entrée : valider     R : retour     Fin : fermer", 1.4 * u, 0.58, 0.56, 0.5, a, 1, 0)
+    ui.draw_text_px(x + 2.2 * u, y + tall - 2.4 * u, if info.fight then "Flèches : choisir     Entrée : valider     Fin ou Retour arrière : fermer" else "Flèches : choisir     Entrée : valider     R : retour     Fin : fermer", 1.4 * u, 0.58, 0.56, 0.5, a, 1, 0)
     if info.side ~= nil then
         draw_side(info.side, x + wide + 1.4 * u, h / 2, u, a)
     end

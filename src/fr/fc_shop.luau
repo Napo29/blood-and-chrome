@@ -1390,7 +1390,7 @@ local GUIDE = {
 	{ pic = "fus", title = "QUAND ÇA TIRE", rows = {
 		{ "", "Parfois, un gang attaque un QG. Tu es prévenu : va sur place, sers-toi dans la caisse d'armes." },
 		{ "", "Trois vagues. Une flèche rouge montre chaque ennemi encore debout." },
-		{ "FIN", "En plein combat, Fin deux fois : tes frères débarquent." },
+		{ "FIN", "En plein combat : Fin, puis Entrée. Tes frères débarquent." },
 	} },
 	{ pic = "salon", title = "CHEZ TOI", rows = {
 		{ "", "« Réglages > Ma piaule » : pose un lit de camp et des distributeurs pour dormir, boire et manger." },
@@ -1536,6 +1536,11 @@ function Shop.setup()
 			m.quit()
 			Shop.setup()
 		end, note = "OUI : les frères sont avec toi même sur la route. NON : seulement dans les QG." },
+		{ text = "Les frères me parlent", tag = switch(E.Chat.life.on), run = function()
+			E.Chat.life.on = not E.Chat.life.on
+			vise.storage.set("chatter", E.Chat.life.on)
+			Shop.setup()
+		end, note = "Ce qu'ils lancent quand tu entres, quand tu pars, quand tu traînes, et ce qu'ils se disent entre eux." },
 		{ text = "Déplacer les éléments du QG", tag = ">", run = Shop.setup_places, note = "Les motos, le poteau, l'atelier, la camionnette et le bar." },
 		{ text = "Ma piaule", tag = ">", run = Shop.room_page, note = "Un lit de camp et deux distributeurs à installer dans les QG : dormir, boire, manger." },
 		{ text = "Revoir le guide du débutant", run = function()
