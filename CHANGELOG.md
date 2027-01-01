@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.1.0-beta.2
+
+**New**
+- Two jobs in real stores, using the game's own gestures, loot and bag: the gold necklace at Brilliant Cuts, and the stash behind the 24/7 in Emerald Springs. 220 missions in total.
+- 465 new lines for the brothers: when you walk in, leave, hang around, ride, guard a place or party, and between themselves. Can be turned off in the settings.
+- Every mission has been rewritten, in English and in French.
+- The real president, vice president and sergeant are there when you report to them, with their own vest.
+
+**On screen**
+- Your target is now yellow on the map and marked on screen with its distance. Every other enemy is red.
+- The mission panel sits on the left with the reason for the job, the order and the current objective. Nothing in the middle of the screen, and it makes way for the menu.
+- The GPS follows a target who runs away, and you get a fair chance to catch up before he is gone.
+
+**Balance**
+- Money and reputation come in more slowly. Small jobs pay small money.
+
+**Missions**
+- Tailing missions redone: a real destination, a suspicion gauge, and a meeting to listen in on.
+- The lawyer's will is locked in the trunk of his second car: force it open with the game's own gesture.
+- Molotovs: the count now matches the five the game lets you carry, and the pickup is skipped if you already have enough.
+- Brothers you lose on the road catch up with you.
+- Boxes that fell back to the ground when unloading or loading stay where you put them, with a key prompt to unload.
+- A location where the game does not let you aim is no longer used.
+
+**Fixes**
+- End only closes the menu. It never confirms anything, and giving up a mission asks for confirmation.
+
 ## 1.1.0-beta.1
 
 - New name: Blood & Chrome.
